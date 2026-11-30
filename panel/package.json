@@ -1,6 +1,6 @@
 {
   "name": "dgclaw-panel",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Painel robusto parametrizado do plugin Prumo da Locadora",
   "main": "server.js",
   "scripts": {

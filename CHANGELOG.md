@@ -5,6 +5,14 @@ Todas as mudanças importantes do Prumo da Locadora ficam neste arquivo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota o
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.0.6] - 2026-11-30 (Prumo da Locadora)
+
+- **Correção no celular: a caixa de escrever não some mais para baixo da tela.** Em alguns navegadores de celular, a tela da Conversa ficava um pouco mais alta do que a parte que aparece, porque o navegador contava também o pedaço escondido atrás da barra de endereço. Com isso, a caixa de escrever e a fileira de assistentes, que ficam no pé da tela, só apareciam depois de arrastar a página até o fim. Agora a Conversa mede a altura que o seu navegador mostra de verdade e se ajusta a ela: a caixa de escrever fica sempre presa no pé da tela e só as mensagens rolam. No computador e no aplicativo instalado na tela de início do iPhone nada muda. O botão do menu (as três linhas, no alto à esquerda) já ficava sempre visível e continua igual.
+
+### Como atualizar (1.0.6)
+
+Peça ao Admin, no chat: "atualiza o Prumo da Locadora". Depois de atualizar, feche e abra de novo a página do painel no celular. Agentes, conversas e configurações ficam como estão.
+
 ## [1.0.5] - <data do merge> (Prumo da Locadora)
 
 Base do original: f4efccc (#129).

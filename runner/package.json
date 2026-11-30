@@ -1,6 +1,6 @@
 {
   "name": "@dgclaw/runner",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
   "description": "O dono do processo do CLI (Claude Code ou Codex) de UM agente do Prumo da Locadora. Fala o mesmo protocolo HTTP/WS do DG AI Bunker.",

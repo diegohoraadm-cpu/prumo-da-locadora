@@ -381,6 +381,12 @@
 @media (max-width:600px){
   :root{--barra-h:152px}
   html.teclado{--barra-h:104px}
+  /* Em alguns navegadores de celular o 100vh/100dvh do corpo conta a parte da página que fica atrás
+     da barra de endereço: o corpo ficava mais alto que a tela e a barra de digitar, com a fileira de
+     agentes, só aparecia rolando a página até o fim. O corpo nunca passa da altura da janela, medida
+     pelo script do fim da conversa.html (--janela-h). Sem a medida, vale o CSS de antes. O app
+     instalado no iPhone (html.pwa) já tem a altura própria, presa em cima e embaixo. */
+  html:not(.pwa) body{max-height:var(--janela-h,none)}
   /* O respiro da área segura só sai da barra quando a fileira está na tela (classe com-troca,
      posta por pintaTrocaBaixo com 2 agentes ou mais); com um agente só a barra o mantém. */
   html body.com-troca .barra,html.pwa body.com-troca .barra{padding-bottom:0}

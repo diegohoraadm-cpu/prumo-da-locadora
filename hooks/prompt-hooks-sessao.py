@@ -125,6 +125,10 @@ class _Filho:
         self.comando = comando
         self.saida = []
         self.erro = []
+        # Por que `sh -c` com o texto do descritor (o scanner de seguranca aponta este Popen): o comando E o
+        # que o descritor mandou rodar, de proposito (ver "FRONTEIRA DE CONFIANCA" no topo). O texto nao vem
+        # de mensagem, de pagina nem de arquivo lido durante o trabalho, so do descritor revisado; a rede
+        # preventiva em recusado() ja barrou antes.
         self.proc = subprocess.Popen(["sh", "-c", comando], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE, cwd=cwd, start_new_session=True)
         self.threads = [

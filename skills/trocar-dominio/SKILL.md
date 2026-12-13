@@ -2,6 +2,10 @@
 name: trocar-dominio
 description: Troca o endereço do painel do Prumo da Locadora por um domínio ou subdomínio do próprio dono, explicando cada passo para quem é leigo e configurando o servidor. Use quando o dono disser "quero usar meu próprio domínio", "quero um endereço meu", "trocar o endereço do painel", "colocar painel.minhaempresa.com.br", "tirar esse hstgr.cloud ou sslip.io", "como eu ponho meu domínio?", ou perguntar por que o endereço do painel é esquisito.
 user-invocable: true
+metadata:
+  name: trocar-dominio
+  version: "1.0.6"
+  description: "Troca o endereço do painel do Prumo da Locadora por um domínio ou subdomínio do próprio dono, explicando cada passo para quem é leigo e configurando o servidor."
 ---
 
 # trocar-dominio: o painel no endereço do dono

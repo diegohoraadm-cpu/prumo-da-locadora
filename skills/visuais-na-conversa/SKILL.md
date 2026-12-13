@@ -2,6 +2,10 @@
 name: visuais-na-conversa
 description: Responde com um visual desenhado dentro do balão da conversa (cartões, comparação, linha do tempo, gráfico simples, números, passo a passo, checklist, botões de escolha) em vez de um textão. Usada quando a resposta tem comparação, lista de opções, passo a passo, números ou uma escolha do dono, e quando ele diz "me mostra", "faz um visual", "compara", "desenha", "monta um quadro", "quero ver isso em gráfico".
 user-invocable: true
+metadata:
+  name: visuais-na-conversa
+  version: "1.0.6"
+  description: "Responde com um visual desenhado dentro do balão da conversa (cartões, comparação, linha do tempo, gráfico simples, números, passo a passo, checklist, botões de escolha) em vez de um textão."
 ---
 
 # Visuais na conversa

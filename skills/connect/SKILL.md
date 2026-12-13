@@ -2,6 +2,10 @@
 name: connect
 description: Conecta o assistente Prumo da Locadora a servicos Google (Drive, Gmail, Calendar) usando os connectors nativos do Claude. Use quando o usuario quiser dar ao assistente acesso ao Drive/Gmail/Agenda, perguntar "como conecto o Google", ou pedir pra ligar os connectors.
 user-invocable: true
+metadata:
+  name: connect
+  version: "1.0.6"
+  description: "Conecta o assistente Prumo da Locadora a servicos Google (Drive, Gmail, Calendar) usando os connectors nativos do Claude."
 ---
 
 # connect — Conectar servicos (Google)

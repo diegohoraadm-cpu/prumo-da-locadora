@@ -199,3 +199,24 @@ atende outra pessoa usa a credencial dela.
 | Cabeçalhos contra iframe no painel | uma página hostil poderia carregar o painel num iframe e induzir cliques | o painel precisa abrir dentro de outra página em algumas instalações; o login com `SameSite` e a checagem de `Origin` seguram as ações |
 | Escrita de arquivo pelo painel | entre conferir o caminho e gravar, um agente malicioso poderia trocar uma pasta por atalho | exige um agente já comprometido dentro do próprio container |
 | Token do runner e segredo do proxy dentro do container | quem controla o agente consegue falar com o próprio runner | aceitável na v1: cada token vale só para aquele agente, e o token do Admin nunca entra em container |
+
+## Fronteira de confiança dos promptHooks (auditoria de 13/12/2026)
+
+**O descritor do agente é código.** Quem escreve nele roda shell, como o usuário do agente, a cada
+mensagem da sessão. Os `promptHooks` do descritor são gravados pelo runner em `<pasta de
+estado>/prompt-hooks/<id da sessão>.json` e executados por `hooks/prompt-hooks-sessao.py` (caminho do
+Codex), cada comando por `sh -c`.
+
+- **Descritor vindo de fora** (de outra pessoa, de outro repositório, de um arquivo importado) precisa de
+  revisão dos `promptHooks` antes de entrar: leia cada comando como um script que você vai rodar na sua
+  máquina. Quem administra a máquina decide o que entra; o agente não aprova descritor por conta própria.
+- **Lista de negação preventiva.** O hook recusa, com aviso no stderr (`RECUSADO (<motivo>)`), `rm`
+  recursivo em `/` ou `/*`, `rm --no-preserve-root`, `curl|sh`, `curl|bash`, `wget|sh` e `wget|bash`
+  (também com `sudo`). O comando recusado não roda; os demais da lista seguem. Teste:
+  `scripts/_lib/test_prompt_hooks_negacao.py`.
+- **A lista é rede contra erro, não barreira** contra quem escreve o descritor: shell tem muitos jeitos de
+  escrever o mesmo comando (variável, `eval`, script chamado, `sh -c "$(curl ...)"`) e a lista só enxerga
+  o texto. Contra descritor malicioso o controle é a revisão acima.
+- Vale só para o caminho do Codex; no Claude Code os `promptHooks` rodam pelo próprio Claude Code.
+- O token de primeiro acesso do painel é gerado na hora, por CSPRNG, vale 30 minutos e uso único
+  (comentado em `install.sh`).

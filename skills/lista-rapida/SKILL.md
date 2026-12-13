@@ -1,6 +1,10 @@
 ---
 name: lista-rapida
 description: Resume os pedidos da pessoa em uma lista curta, numerada e agrupada por status, com texto e a lousa (visual HTML) no chat. Use quando pedir "lista rápida", "lista rapida de hoje", "ontem e hoje", "esta semana" ou "lista rápida desde uma data". Consulta conversa, memória, Mesa e diário com um modelo leve.
+metadata:
+  name: lista-rapida
+  version: "1.0.6"
+  description: "Resume os pedidos da pessoa em uma lista curta, numerada e agrupada por status, com texto e a lousa (visual HTML) no chat."
 ---
 
 # Lista rápida

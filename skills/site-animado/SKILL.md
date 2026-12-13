@@ -2,6 +2,10 @@
 name: site-animado
 description: Cria sites de uma página, animados e responsivos, em um único arquivo .html, com hero forte, animações de scroll profissionais (revelar ao rolar, parallax suave, texto que entra por palavras, números que contam, seção sticky que troca de conteúdo). Usar quando o aluno pedir "cria um site animado", "faz uma landing page", "monta um site de uma página sobre X", "site com animação de scroll", "página de apresentação animada", "site para minha empresa/produto/evento" ou variações. Não usar para apresentação de slides (use slide-animado) nem para site com várias páginas ou back-end.
 user-invocable: true
+metadata:
+  name: site-animado
+  version: "1.0.6"
+  description: "Cria sites de uma página, animados e responsivos, em um único arquivo .html, com hero forte, animações de scroll profissionais (revelar ao rolar, parallax suave, texto que entra por palavras, números que contam, seção sticky que troca de conteúdo)."
 ---
 
 # Site animado

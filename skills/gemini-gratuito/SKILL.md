@@ -2,12 +2,18 @@
 name: gemini-gratuito
 description: Conecta o Gemini (chave gratuita do Google AI Studio) e habilita a análise de vídeos. Usada quando o dono diz "conectar o Gemini", "chave do Gemini", "analisa esse vídeo", "o que acontece nesse vídeo", "resume esse vídeo do YouTube", "assiste esse vídeo pra mim", ou manda um vídeo ou link de vídeo para ser analisado. Também faz o QA dos vídeos que o próprio agente gerou, quando o dono diz "faz QA desse vídeo", "pede pro Gemini avaliar", "confere o vídeo", ou antes de entregar um MP4 criado por código.
 user-invocable: true
+metadata:
+  name: gemini-gratuito
+  version: "1.0.6"
+  description: "Conecta o Gemini (chave gratuita do Google AI Studio) e habilita a análise de vídeos."
 ---
 
 # Gemini grátis: analisar vídeos e fazer QA
 
 Com a chave gratuita do Gemini eu consigo "assistir" um vídeo (arquivo ou link) e responder perguntas
 sobre ele: resumo, o que foi dito, o que aparece na tela, trechos importantes.
+
+**Rede e chave:** `scripts/analisar_video.py` chama só a API oficial do Google (`generativelanguage.googleapis.com`) e, para link que não é do YouTube, baixa o vídeo com `yt-dlp` no link que o dono passou. A chave vem do ambiente (`GEMINI_API_KEY`, gravada pelo cofre) e nunca é impressa.
 
 ## Regras da conversa
 

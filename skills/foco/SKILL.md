@@ -2,6 +2,10 @@
 name: foco
 description: Monta e mantém o "Modo foco", a lista curta do que o dono quer fechar agora, que aparece ao lado da conversa com você e onde ele tica os itens na tela. Use quando o dono disser "monta meu foco", "monta meu foco de hoje", "o que eu preciso fazer agora", "lista de foco", "modo foco", "me ajuda a priorizar o dia", "o que falta fazer hoje", "tica X", "marca X como feito", "já fiz X", "acrescenta Y no foco", "tira Z do foco", "limpa o foco". Também use antes de perguntar ao dono "você já fez X?": se X está na lista, o tique dele responde. Usa o comando dgclaw-api, que entrega o pedido ao Web pela caixa de arquivos. Documentação completa em GET /api/v1/foco/docs.md.
 user-invocable: true
+metadata:
+  name: foco
+  version: "1.0.6"
+  description: "Monta e mantém o \"Modo foco\", a lista curta do que o dono quer fechar agora, que aparece ao lado da conversa com você e onde ele tica os itens na tela."
 ---
 
 # /foco: a lista do que importa agora

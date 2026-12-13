@@ -2,6 +2,10 @@
 name: doctor
 description: Diagnostica e conserta um assistente Prumo da Locadora que nao sobe, ficou mudo no Telegram, perdeu a personalidade, parou de rodar as rotinas ou esta com o painel fora do ar. Use quando o usuario disser que "o bot nao responde", "o servico fica reiniciando", "ele voltou a responder generico", "o painel nao abre", "deu erro na instalacao", ou quiser so conferir se esta tudo certo.
 user-invocable: true
+metadata:
+  name: doctor
+  version: "1.0.6"
+  description: "Diagnostica e conserta um assistente Prumo da Locadora que nao sobe, ficou mudo no Telegram, perdeu a personalidade, parou de rodar as rotinas ou esta com o painel fora do ar."
 ---
 
 # doctor: diagnostico e conserto

@@ -2,6 +2,10 @@
 name: video-animado
 description: Cria vídeos curtos animados (5 a 15 s) em MP4, renderizados dentro da caixa, a partir de uma composição HTML controlada por tempo. Use quando o aluno pedir "cria um vídeo animado", "vídeo de cinco segundos sobre X", "vídeo de N segundos sobre X", "animação em vídeo", "motion design", "MP4 animado", "vídeo curto animado", "anima esse texto" ou "faz um vídeo vertical/quadrado/horizontal com animação". Não usa HyperFrames nem npm, só Python, Chromium do Playwright e ffmpeg.
 user-invocable: true
+metadata:
+  name: video-animado
+  version: "1.0.6"
+  description: "Cria vídeos curtos animados (5 a 15 s) em MP4, renderizados dentro da caixa, a partir de uma composição HTML controlada por tempo."
 ---
 
 # Vídeo animado (MP4 curto, renderizado na caixa)
@@ -9,6 +13,8 @@ user-invocable: true
 Você escreve UMA página HTML cuja animação depende só do tempo `t`. O script `scripts/renderizar.py`
 abre a página no Chrome da Tela do agente (num contexto só dele; se a Tela não estiver no ar, abre um Chromium novo), chama `__render(t)` quadro a quadro, e o ffmpeg monta o MP4
 (H.264, 30 fps). Um vídeo de 5 s leva cerca de 20 segundos para renderizar.
+
+**Rede e chave:** `scripts/renderizar.py` não usa chave nem internet: fala só com o Chrome da Tela em `127.0.0.1:9222` (endereço fixo no código, não vem de argumento nem de ambiente) e chama o `ffmpeg` local com lista fixa de argumentos, sem shell.
 
 ## Passo a passo
 

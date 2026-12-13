@@ -2,12 +2,18 @@
 name: groq-audio
 description: Conecta a Groq (chave gratuita) para o aluno falar com o agente por áudio e para transcrever áudios. Usada quando o dono diz "conectar a Groq", "quero falar por áudio", "liga o microfone", "transcrever áudio", "mandar áudio pro agente", "chave da Groq", ou escolhe a opção 1 do primeiro oi.
 user-invocable: true
+metadata:
+  name: groq-audio
+  version: "1.0.6"
+  description: "Conecta a Groq (chave gratuita) para o aluno falar com o agente por áudio e para transcrever áudios."
 ---
 
 # Groq: falar por áudio com o agente
 
 A Groq transcreve áudio de graça e muito rápido. Com a chave dela, o microfone do chat funciona e eu
 consigo entender os áudios que o dono manda (ogg, m4a, mp3).
+
+**Rede e chave:** `scripts/testar_chave.py` chama só a API oficial da Groq (`api.groq.com`). A chave vem do ambiente (`GROQ_API_KEY`, gravada pelo cofre) ou da entrada padrão (`--stdin`) e nunca é impressa.
 
 Atenção: é **Groq** (a empresa de inferência, console.groq.com), não **Grok** da xAI. São empresas
 diferentes. A chave certa começa com `gsk_`.

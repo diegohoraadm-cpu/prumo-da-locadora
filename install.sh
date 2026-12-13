@@ -1491,6 +1491,8 @@ configurar_senha() {
             hash="$(sed -n "s/^DGCLAW_PANEL_PASSWORD_HASH='\(.*\)'$/\1/p;T;q" "$web_env")"
         fi
         gravar_web_env_senha "$USUARIO" "$hash"
+        # Este "token" nao e segredo gravado no codigo: e gerado AGORA, a cada execucao, por CSPRNG
+        # (32 bytes de /dev/urandom, em lib/comum.sh). Vale 30 min e uso unico; no disco fica so o sha256.
         PRIMEIRO_ACESSO_TOKEN="$(gerar_primeiro_acesso "$USUARIO")"
         ok "link de primeiro acesso gerado (vale 30 min, uso unico)"
         return 0

@@ -2,6 +2,10 @@
 name: avisos
 description: Posta e consulta o quadro de avisos entre os agentes do Prumo da Locadora, pelo comando dgclaw-api. Use quando o agente precisar contar algo aos outros agentes ("avisar os outros agentes", "conta pra Marina que...", "posta no quadro", "deixa um aviso pra equipe", "registra essa decisão pra todos"), quando precisar saber o que a equipe registrou ("o que a equipe registrou", "quais as preferências do dono", "tem aviso novo?"), corrigir ou retirar um aviso que postou, ou quando chegar um recado no formato <quadro-de-avisos de="..." id="..." tipo="...">. Serve para decisões, preferências, entregas, aprendizados, referências, pedidos e o resumo do dia. Não serve para conversa do dia a dia, andamento de tarefa nem dado de aluno ou cliente.
 user-invocable: true
+metadata:
+  name: avisos
+  version: "1.0.6"
+  description: "Posta e consulta o quadro de avisos entre os agentes do Prumo da Locadora, pelo comando dgclaw-api."
 ---
 
 # /avisos: o quadro de avisos da equipe

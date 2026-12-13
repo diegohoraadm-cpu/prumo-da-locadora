@@ -179,6 +179,20 @@ if [ "$RUINS" -gt 0 ]; then
     exit 2
 fi
 
+# ---------------------------------------------------------------- docs/SEGURANCA.md nao encolhe
+# Outros arquivos apontam para estas secoes (SECURITY.md, README.md, CLAUDE.md, docs/GMAIL-NO-AGENTE.md);
+# sobrescrever o arquivo (aconteceu no PR 20) derruba essas ancoras.
+SEG="$REPO/docs/SEGURANCA.md"
+faltam=()
+for sec in "Modelo de ameaça" "Portas" "Login do painel" "Cofre de cada agente" "Conectores (Gmail, Agenda, Drive)" "Pendências conhecidas" "Fronteira de confiança dos promptHooks"; do
+    grep -qE "^## $sec" "$SEG" 2>/dev/null || faltam+=("$sec")
+done
+if [ "${#faltam[@]}" -gt 0 ]; then
+    echo "docs-em-dia: docs/SEGURANCA.md perdeu secao(oes) obrigatoria(s): ${faltam[*]}. Restaure o texto da main e acrescente, sem sobrescrever." >&2
+    exit 1
+fi
+echo "  ok     docs/SEGURANCA.md tem as secoes obrigatorias" >&2
+
 # ---------------------------------------------------------------- o manual de verdade
 MANUAL="${DOCS_MANUAL_DIR:-$REPO/docs/manual}"
 if [ ! -f "$MANUAL/README.md" ]; then

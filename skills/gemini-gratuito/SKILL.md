@@ -94,3 +94,7 @@ Cuidados:
 - O Gemini estima os momentos "no olho". Tratar os tempos como aproximados e usar "início, meio, fim".
 - Para a hora exata de cada palavra falada (legenda, sincronia), o Gemini não serve.
 - Vídeo curto (até uns 2 minutos) gasta pouco do limite grátis. Se der 429, esperar e tentar mais tarde.
+
+## Segurança
+
+- **Nota de auditoria (dez/2026):** o `scripts/analisar_video.py` chama a API oficial do Google Gemini (`https://generativelanguage.googleapis.com`). A chave vem da variável de ambiente `GEMINI_API_KEY` e nunca é impressa em mensagem, comando ou log.

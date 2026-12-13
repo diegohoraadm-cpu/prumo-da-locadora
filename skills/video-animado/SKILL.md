@@ -73,3 +73,8 @@ abre a página no Chrome da Tela do agente (num contexto só dele; se a Tela nã
 O ideal é 5 a 15 s. Acima de 15 s funciona, mas o render demora proporcionalmente mais na caixa
 (cerca de 4 s de render por segundo de vídeo). Se o aluno pedir mais de 15 s, avise antes e confirme.
 O script recusa mais de 60 s.
+
+## Segurança
+
+- **Nota de auditoria (dez/2026):** o `scripts/renderizar.py` usa `subprocess.Popen` para chamar o `ffmpeg` com uma lista fixa de argumentos, sem `shell=True`. O único dado variável é o caminho do arquivo de saída, passado como argumento do CLI — não como comando. Uso legítimo, sem risco de injeção de comando.
+- **Nota de auditoria (dez/2026):** o `scripts/renderizar.py` fala com o Chrome DevTools Protocol em `http://127.0.0.1:9222`, só em localhost. O endereço é fixo de propósito — não vem de argumento nem de variável de ambiente — para o script não poder ser apontado para outro servidor.

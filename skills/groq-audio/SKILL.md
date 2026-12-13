@@ -90,3 +90,7 @@ Para áudios longos (mais de uns 20 minutos), corte em pedaços com
 | HTTP 401 ou 403 | Chave copiada pela metade ou apagada. Criar outra no passo 1. |
 | HTTP 429 | Limite gratuito. Esperar um minuto. |
 | Microfone não aparece no chat | Falta o passo 3 (Admin) ou recarregar a página. |
+
+## Segurança
+
+- **Nota de auditoria (dez/2026):** o `scripts/testar_chave.py` chama a API oficial da Groq (`https://api.groq.com/openai/v1`). A chave vem da variável de ambiente `GROQ_API_KEY` ou da entrada padrão, e nunca é impressa em mensagem, comando ou log.

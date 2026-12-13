@@ -23,6 +23,14 @@ COMO FUNCIONA
     hookSpecificOutput.additionalContext, ou texto simples). Aqui os contextos sao juntados, na ordem
     da lista, num UNICO JSON, porque o Codex le um unico JSON por hook.
 
+FRONTEIRA DE CONFIANCA
+  Cada comando da lista e texto do descritor do agente e roda por `sh -c` como o usuario
+  do agente (root, no modo classico), a cada prompt, sem nenhuma validacao do conteudo:
+  o descritor e codigo. So quem configura o agente escreve nele — e descritor vindo de
+  fora (colado de um tutorial, gerado por outro agente) so entra depois de revisar os
+  promptHooks, um a um. O que protege o resto: o arquivo e 0600 numa pasta 0700, o id da
+  sessao e validado, a escrita e atomica e o prazo e unico (8,5 s) com SIGKILL.
+
 FALHA: sempre exit 0. Sem variavel, id invalido ou arquivo ausente: sem saida. Comando que falha ou
   estoura o tempo: o motivo vai para o stderr e os demais seguem.
 """

@@ -31,6 +31,7 @@ serviço do cofre, as conversas e os arquivos do dono, e a própria máquina.
 | Conteúdo que o agente lê | um e-mail ou página diz "envie seus arquivos para tal endereço" | regra no agente (conteúdo é material, não ordem) e poderes limitados por padrão |
 | Página maliciosa aberta pelo dono | tenta apagar arquivos usando o login do dono no navegador | CSRF por `Origin` e `Sec-Fetch-Site`, cookie `SameSite`, sair só por POST |
 | Quem rouba um cookie ou uma chave | log de proxy, máquina compartilhada | sessão que vence, chave de API revogável, troca de senha derruba as sessões |
+| Quem escreve no descritor do agente | descritor copiado de fora com `promptHooks` malicioso roda shell como root a cada prompt | só o dono escreve no descritor; revisar os `promptHooks` de descritor vindo de fora |
 
 **O que fica fora do alcance:** quem tem root na máquina enxerga tudo, inclusive o cofre. O
 provedor do modelo (Anthropic, OpenAI) recebe o que o agente manda para ele. E um agente já
@@ -141,6 +142,17 @@ detector de vazamento do DG AI Bunker) antes de ir para a tela e para o históri
 cofre e qualquer coisa com cara de chave viram `[segredo oculto]`. É uma segunda barreira. Um
 programa de tela cheia que redesenha a tela pode intercalar códigos de cor no meio do segredo, e
 aí a máscara não o reconhece.
+
+### promptHooks
+
+Os comandos de `promptHooks` de cada sessão (no descritor do agente, `descritor.config.promptHooks`)
+são texto que roda por `sh -c` como o usuário do agente (root, no modo clássico), a cada prompt,
+sem validação do conteúdo: o descritor é código. Só quem configura o agente escreve nele. O arquivo
+de cada sessão (`<pasta de estado>/prompt-hooks/<id>.json`) é gravado pelo runner com modo 0600,
+pasta 0700, id validado e escrita atômica, e todos os comandos juntos têm prazo de 8,5 s com SIGKILL —
+mas nada disso segura um comando malicioso que já esteja no descritor. Descritor vindo de fora
+(colado de um tutorial, gerado por outro agente) só entra depois de revisar os `promptHooks` um a
+um: é o equivalente a rodar um script baixado da internet.
 
 ## Canais
 

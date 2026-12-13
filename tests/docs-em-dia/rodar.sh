@@ -184,8 +184,8 @@ fi
 # sobrescrever o arquivo (aconteceu no PR 20) derruba essas ancoras.
 SEG="$REPO/docs/SEGURANCA.md"
 faltam=()
-for sec in "Modelo de ameaça" "Portas" "Login do painel" "Cofre de cada agente" "Conectores (Gmail, Agenda, Drive)" "Pendências conhecidas" "Fronteira de confiança dos promptHooks"; do
-    grep -qE "^## $sec" "$SEG" 2>/dev/null || faltam+=("$sec")
+for sec in "Modelo de ameaça" "Portas" "Login do painel" "Cofre de cada agente" "Conectores (Gmail, Agenda, Drive)" "Pendências conhecidas" "Fronteira de confiança dos promptHooks (auditoria de 13/12/2026)"; do
+    grep -qxF "## $sec" "$SEG" 2>/dev/null || faltam+=("$sec")
 done
 if [ "${#faltam[@]}" -gt 0 ]; then
     echo "docs-em-dia: docs/SEGURANCA.md perdeu secao(oes) obrigatoria(s): ${faltam[*]}. Restaure o texto da main e acrescente, sem sobrescrever." >&2

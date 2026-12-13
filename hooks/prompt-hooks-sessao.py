@@ -23,12 +23,20 @@ COMO FUNCIONA
     hookSpecificOutput.additionalContext, ou texto simples). Aqui os contextos sao juntados, na ordem
     da lista, num UNICO JSON, porque o Codex le um unico JSON por hook.
 
+FRONTEIRA DE CONFIANCA (A3 da auditoria de 13/12/2026; texto completo em docs/SEGURANCA.md)
+  O descritor do agente e codigo: quem escreve nele roda shell como o usuario do agente. Os promptHooks
+  so devem vir de descritor revisado por quem administra a maquina; descritor vindo de fora precisa de
+  revisao dos promptHooks antes de entrar. A lista de negacao abaixo (recusado) e uma REDE PREVENTIVA
+  contra erro e comando colado sem ler: ela NAO e uma barreira contra quem escreve o descritor, porque
+  shell tem mil jeitos de escrever o mesmo comando. Recusa tem aviso no stderr; o resto segue igual.
+
 FALHA: sempre exit 0. Sem variavel, id invalido ou arquivo ausente: sem saida. Comando que falha ou
   estoura o tempo: o motivo vai para o stderr e os demais seguem.
 """
 import json
 import os
 import re
+import shlex
 import signal
 import subprocess
 import sys
@@ -38,6 +46,34 @@ import time
 PRAZO_S = 8.5
 MAX_SAIDA = 256 * 1024
 ID_VALIDO = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+# Lista de negacao preventiva (rede, nao barreira): ver "FRONTEIRA DE CONFIANCA" no topo.
+# shortcut: so enxerga o comando escrito no descritor (nao segue variavel, eval nem script chamado);
+# subir de nivel exige revisao do descritor, nao mais regex aqui.
+_BAIXA_PARA_SHELL = re.compile(r"\b(?:curl|wget)\b[^\n;&]*\|\s*(?:sudo\s+(?:-\S+\s+)*)?(?:\S*/)?(?:ba|z|da|k)?sh\b")
+
+
+def recusado(comando):
+    """Motivo (str) se o comando casa a lista de negacao; None se pode rodar."""
+    if _BAIXA_PARA_SHELL.search(comando):
+        return "baixa da rede e entrega a um shell (curl|sh, wget|bash)"
+    for trecho in re.split(r"[;&|\n]+", comando):
+        try:
+            t = shlex.split(trecho)
+        except ValueError:
+            t = trecho.split()
+        while t and (t[0] in ("sudo", "env", "command", "nohup", "time") or "=" in t[0]):
+            t = t[1:]
+        if not t or os.path.basename(t[0]) != "rm":
+            continue
+        args = t[1:]
+        if "--no-preserve-root" in args:
+            return "rm --no-preserve-root"
+        recursivo = any(a == "--recursive" or (a.startswith("-") and not a.startswith("--") and a[1:].lower().count("r")) for a in args)
+        if recursivo and any(a in ("/", "/*") for a in args if not a.startswith("-")):
+            return "rm recursivo na raiz do sistema"
+    return None
 
 
 def _comandos():
@@ -56,7 +92,16 @@ def _comandos():
     lista = dados.get("comandos") if isinstance(dados, dict) else None
     if not isinstance(lista, list):
         return []
-    return [c for c in lista if isinstance(c, str) and c.strip()]
+    ok = []
+    for c in lista:
+        if not (isinstance(c, str) and c.strip()):
+            continue
+        motivo = recusado(c)
+        if motivo:
+            sys.stderr.write(f"prompt-hooks-sessao: RECUSADO ({motivo}): {c[:80]!r}; nao rodou, os demais seguem\n")
+            continue
+        ok.append(c)
+    return ok
 
 
 def _contexto(saida):

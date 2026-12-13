@@ -58,6 +58,18 @@ ficar vermelho, a causa está no log do job que falhou.
   puramente visual que o agente não usa (por exemplo, animação de carregando) não precisa. Doc de
   capacidade novo entra também em `templates/ambiente/capacidades.txt`.
 
+## Aceitar skill ou descritor de agente novo
+
+O descritor do agente é código: quem escreve nele roda shell como o usuário do agente (veja
+`docs/SEGURANCA.md`). Por isso:
+
+- **Antes de aceitar uma skill nova**, rode o scanner de segurança (o `skill-security-vendor-pack`,
+  usado na auditoria de 13/12/2026) na pasta dela e leia cada achado no código. Nada de skill nova
+  entrar com achado sem veredito escrito no PR (benigno, e por quê, ou corrigido).
+- **Antes de aceitar um descritor de agente novo**, revise os `promptHooks` dele, um comando por vez,
+  como se fosse um script que você vai rodar na sua máquina. A lista de negação do
+  `hooks/prompt-hooks-sessao.py` é uma rede contra erro, não substitui essa leitura.
+
 ## Padrão de commit
 
 Os commits seguem o [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/),

@@ -12,6 +12,4 @@ Busca em conversas antigas e na memoria do agente Prumo da Locadora, e explica e
 
 ## Nunca faz
 
-- Ele so dispara para fala do dono por um canal (nunca para recado de rotina) e so quando o casamento e bom.
-- Se a working-memory passar do tamanho (9 KB), o que nao cabe vai para memory/wm-transbordo.md, nunca para o lixo; a reflexao decide o que volta.
-- fica com permissao 600 e nunca vai para fora da maquina.
+- Nunca preencha com palpite.

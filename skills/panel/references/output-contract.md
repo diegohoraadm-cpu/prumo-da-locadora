@@ -12,6 +12,4 @@ Sobe, reinicia, abre e explica o painel web do assistente Prumo da Locadora, nos
 
 ## Nunca faz
 
-- Ele so LE arquivos, nunca escreve.
-- Token e cookie sao bloqueados pela sanitizacao do painel e nunca aparecem na tela.
-- Qualquer coisa errada cai na senha de sempre e deixa no journal uma linha dizendo o motivo (nunca o JWT).
+O SKILL.md não lista proibições explícitas.

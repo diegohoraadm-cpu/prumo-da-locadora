@@ -12,4 +12,4 @@ Liga, desliga, reinicia, mostra status e logs do servico do assistente Prumo da 
 
 ## Nunca faz
 
-O `SKILL.md` não traz proibição escrita com "nunca" ou "jamais"; as regras da skill estão no corpo dele.
+O SKILL.md não lista proibições explícitas.

@@ -12,6 +12,5 @@ Administrar a presenca no Instagram da pessoa virtual (Prumo da Locadora) — pu
 
 ## Nunca faz
 
-- Apos publicar, gravar em data/posts.jsonl; apos responder comentario, gravar em data/comments.jsonl e em .replied_comments (raiz do ws) imediatamente (nunca em lote no fim).
 - Publicar SO via Graph API com scripts/ig-publish.py (nunca inventar outro caminho).
-- chmod 600, nunca logar/imprimir o conteudo.
+- Token e cookies sao segredos: chmod 600, nunca logar/imprimir o conteudo.

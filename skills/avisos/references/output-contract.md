@@ -12,4 +12,4 @@ Posta e consulta o quadro de avisos entre os agentes do Prumo da Locadora, pelo 
 
 ## Nunca faz
 
-O `SKILL.md` não traz proibição escrita com "nunca" ou "jamais"; as regras da skill estão no corpo dele.
+O SKILL.md não lista proibições explícitas.

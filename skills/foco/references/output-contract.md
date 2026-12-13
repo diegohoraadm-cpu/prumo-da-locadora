@@ -12,4 +12,4 @@ Monta e mantém o "Modo foco", a lista curta do que o dono quer fechar agora, qu
 
 ## Nunca faz
 
-O `SKILL.md` não traz proibição escrita com "nunca" ou "jamais"; as regras da skill estão no corpo dele.
+O SKILL.md não lista proibições explícitas.

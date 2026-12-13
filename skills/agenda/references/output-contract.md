@@ -12,5 +12,6 @@ Marca, lista e desmarca compromissos de verdade do agente NA MAQUINA onde ele mo
 
 ## Nunca faz
 
+- Nunca responda que "só consigo agendar dentro da minha sessão": isso é falso pra você.
+- Não converta pra UTC, não some nem subtraia nada.
 - Nunca use *-*-* aqui (vira todo dia) nem --every (repete).
-- Nunca vai aparecer rotina fantasma que já foi removida, nem faltar uma que você acabou de criar.

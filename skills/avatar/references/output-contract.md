@@ -12,4 +12,4 @@ Gera ou troca o AVATAR do assistente Prumo da Locadora, a figura que aparece no 
 
 ## Nunca faz
 
-O `SKILL.md` não traz proibição escrita com "nunca" ou "jamais"; as regras da skill estão no corpo dele.
+O SKILL.md não lista proibições explícitas.

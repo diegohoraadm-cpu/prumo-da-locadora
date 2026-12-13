@@ -12,6 +12,5 @@ Conecta o Gemini (chave gratuita do Google AI Studio) e habilita a análise de v
 
 ## Nunca faz
 
-- A chave vem do ambiente (GEMINI_API_KEY, gravada pelo cofre) e nunca é impressa.
 - A chave nunca aparece em mensagem, comando ou log.
 - A chave nunca é colada no chat.

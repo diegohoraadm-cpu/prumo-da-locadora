@@ -12,7 +12,8 @@ Guarda o ÍNDICE do sistema de gestão do dono (lista mestra de documentos) e cu
 
 ## Nunca faz
 
-- Nome, telefone, CPF, endereço, valor devido por cliente, salário ou avaliação de funcionário nunca entram no índice nem na memória (LGPD; o dono é o responsável por esse dado).
+- Não entra no sistema onde o original vive.
+- Não traz lista mestra, modelo de documento nem método de ninguém.
+- Não guarda dado pessoal.
+- Não grava na pasta do Drive por conta própria.
 - Código que sumiu vai para "Saíram da lista", com a última cópia; nunca apague.
-- a da área do documento, pelo nome que está na configuração ("pasta Suprimentos"), nunca pelo número.
-- "O DOC-0xx ainda não existe; chega na etapa N." Nunca diga "vale a do ___" de documento que ainda não existe.

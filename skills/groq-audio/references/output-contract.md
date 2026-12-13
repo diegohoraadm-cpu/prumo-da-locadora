@@ -12,6 +12,5 @@ Conecta a Groq (chave gratuita) para o aluno falar com o agente por áudio e par
 
 ## Nunca faz
 
-- A chave vem do ambiente (GROQ_API_KEY, gravada pelo cofre) ou da entrada padrão (--stdin) e nunca é impressa.
 - A chave nunca aparece em mensagem minha, em comando ou em log.
 - A chave nunca é colada no chat.

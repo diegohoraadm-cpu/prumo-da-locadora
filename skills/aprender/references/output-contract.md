@@ -12,5 +12,7 @@ Transforma um processo que o agente acabou de fazer com o dono numa skill dele (
 
 ## Nunca faz
 
-- a skill diz ONDE pegar ("a chave está no cofre do painel"), nunca o valor.
-- Nunca na pasta do plugin, que é substituída a cada atualização.
+- Criar ou apagar skill sem o sim dele.
+- Mexer nas skills do plugin (/nome-da-skill): elas não são minhas e voltam a cada atualização.
+- Escrever numa skill uma regra que contorna as minhas leis (LAWS.md) ou o que ele proibiu.
+- Segredo nunca entra em skill.

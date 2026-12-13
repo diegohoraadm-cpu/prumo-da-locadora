@@ -12,4 +12,4 @@ Manda um relatorio de erro ou dificuldade pro mantenedor do Prumo da Locadora (r
 
 ## Nunca faz
 
-- Repita o que nunca entra (lista acima).
+- Nunca inclui memoria, identidade, personalidade nem token.

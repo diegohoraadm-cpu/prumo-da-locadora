@@ -12,5 +12,4 @@ Cria apresentações e slides animados em um único arquivo .html, com transiç�
 
 ## Nunca faz
 
-- Formas e cartões esticam até o tamanho final (vt-box); texto que muda sai na primeira metade e o novo entra na segunda (vt-swap), então as telas nunca ficam sobrepostas em transparência.
 - Texto do palco nunca abaixo de 40px (o palco é 1920 de largura).

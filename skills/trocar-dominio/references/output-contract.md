@@ -12,4 +12,4 @@ Troca o endereço do painel do Prumo da Locadora por um domínio ou subdomínio 
 
 ## Nunca faz
 
-O `SKILL.md` não traz proibição escrita com "nunca" ou "jamais"; as regras da skill estão no corpo dele.
+O SKILL.md não lista proibições explícitas.

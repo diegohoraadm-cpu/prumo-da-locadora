@@ -12,6 +12,4 @@ Socorro do agente Prumo da Locadora para o dono leigo: descobre por que o agente
 
 ## Nunca faz
 
-- Quem pede socorro quase nunca é técnico e está preocupado.
-- sudo prumo usuario mostra o usuário e o endereço do painel; sudo prumo senha troca a senha (nunca a escreva no chat).
-- o Face ID nunca faz login, então a saída é o botão Entrar com a senha na tela travada.
+- sudo prumo senha troca a senha (nunca a escreva no chat).

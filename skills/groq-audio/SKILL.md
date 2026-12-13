@@ -9,6 +9,8 @@ user-invocable: true
 A Groq transcreve áudio de graça e muito rápido. Com a chave dela, o microfone do chat funciona e eu
 consigo entender os áudios que o dono manda (ogg, m4a, mp3).
 
+**Rede e chave:** `scripts/testar_chave.py` chama só a API oficial da Groq (`api.groq.com`). A chave vem do ambiente (`GROQ_API_KEY`, gravada pelo cofre) ou da entrada padrão (`--stdin`) e nunca é impressa.
+
 Atenção: é **Groq** (a empresa de inferência, console.groq.com), não **Grok** da xAI. São empresas
 diferentes. A chave certa começa com `gsk_`.
 

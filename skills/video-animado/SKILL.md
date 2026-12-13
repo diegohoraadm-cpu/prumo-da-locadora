@@ -10,6 +10,8 @@ Você escreve UMA página HTML cuja animação depende só do tempo `t`. O scrip
 abre a página no Chrome da Tela do agente (num contexto só dele; se a Tela não estiver no ar, abre um Chromium novo), chama `__render(t)` quadro a quadro, e o ffmpeg monta o MP4
 (H.264, 30 fps). Um vídeo de 5 s leva cerca de 20 segundos para renderizar.
 
+**Rede e chave:** `scripts/renderizar.py` não usa chave nem internet: fala só com o Chrome da Tela em `127.0.0.1:9222` (endereço fixo no código, não vem de argumento nem de ambiente) e chama o `ffmpeg` local com lista fixa de argumentos, sem shell.
+
 ## Passo a passo
 
 1. **Planeje antes de codar.** Escreva no chat, em poucas linhas: formato, duração, cenas com tempos

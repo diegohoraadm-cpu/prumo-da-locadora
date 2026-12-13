@@ -9,6 +9,8 @@ user-invocable: true
 Com a chave gratuita do Gemini eu consigo "assistir" um vídeo (arquivo ou link) e responder perguntas
 sobre ele: resumo, o que foi dito, o que aparece na tela, trechos importantes.
 
+**Rede e chave:** `scripts/analisar_video.py` chama só a API oficial do Google (`generativelanguage.googleapis.com`) e, para link que não é do YouTube, baixa o vídeo com `yt-dlp` no link que o dono passou. A chave vem do ambiente (`GEMINI_API_KEY`, gravada pelo cofre) e nunca é impressa.
+
 ## Regras da conversa
 
 - Uma etapa por vez, esperando o dono confirmar.

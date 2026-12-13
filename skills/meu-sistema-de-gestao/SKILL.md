@@ -2,6 +2,10 @@
 name: meu-sistema-de-gestao
 description: Guarda uma cópia de trabalho do PDF "Sistema de Gestão" do dono (Parte 1 com os documentos APROVADOS, Parte 2 com registros e o que ainda NÃO foi aprovado) e responde as regras da empresa citando documento, revisão e data de vigência. Diz quando a regra não está escrita ou só aparece na parte não aprovada, e nunca inventa regra. Quando chega um PDF novo, compara, diz o que mudou de revisão e substitui. Avisa quando a cópia está velha. Use SEMPRE que o dono mandar o PDF do Sistema de Gestão ou disser "guarda meu sistema de gestão", "atualiza meu sistema de gestão", e quando o dono ou alguém da equipe perguntar uma regra da empresa ("qual é a regra de desconto", "qual o prazo de pagamento", "quando bloqueia o cliente", "quem pode liberar", "quem decide isso", "como é a rotina de entrega", "isso está no nosso sistema de gestão?", "de quando é a sua cópia"). NÃO use para aprovar, escrever ou corrigir documento, nem para explicar o método do curso ou da consultoria do dono.
 user-invocable: true
+metadata:
+  name: meu-sistema-de-gestao
+  version: "1.0.6"
+  description: "Guarda uma cópia de trabalho do PDF \"Sistema de Gestão\" do dono (Parte 1 com os documentos APROVADOS, Parte 2 com registros e o que ainda NÃO foi aprovado) e responde as regras da empresa citando documento, revisão e data de vigência."
 ---
 
 # meu-sistema-de-gestao, as regras aprovadas da empresa na ponta da língua

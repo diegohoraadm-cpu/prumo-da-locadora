@@ -2,6 +2,10 @@
 name: groq-audio
 description: Conecta a Groq (chave gratuita) para o aluno falar com o agente por áudio e para transcrever áudios. Usada quando o dono diz "conectar a Groq", "quero falar por áudio", "liga o microfone", "transcrever áudio", "mandar áudio pro agente", "chave da Groq", ou escolhe a opção 1 do primeiro oi.
 user-invocable: true
+metadata:
+  name: groq-audio
+  version: "1.0.6"
+  description: "Conecta a Groq (chave gratuita) para o aluno falar com o agente por áudio e para transcrever áudios."
 ---
 
 # Groq: falar por áudio com o agente

@@ -2,6 +2,10 @@
 name: service
 description: Liga, desliga, reinicia, mostra status e logs do servico do assistente Prumo da Locadora. Use quando o usuario pedir pra "ligar/desligar o assistente", "reiniciar o bot", "ver os logs", "ver se esta rodando", ou checar o status do servico dgclaw.
 user-invocable: true
+metadata:
+  name: service
+  version: "1.0.6"
+  description: "Liga, desliga, reinicia, mostra status e logs do servico do assistente Prumo da Locadora."
 ---
 
 # service — Controle do servico do assistente

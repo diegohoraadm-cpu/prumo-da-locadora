@@ -1,6 +1,10 @@
 ---
 name: criar-agente
 description: Conduz o Admin do Prumo da Locadora na criação de um agente novo, em conversa com o dono, uma pergunta por vez, até o teste real. Usada quando o dono diz "cria um agente", "quero um agente novo", "faz um agente pra mim", "cria um agente novo pra mim", na primeira conversa depois da instalação e ao receber o recado de primeiro boot (envelope plataforma com recado="primeiro-boot").
+metadata:
+  name: criar-agente
+  version: "1.0.6"
+  description: "Conduz o Admin do Prumo da Locadora na criação de um agente novo, em conversa com o dono, uma pergunta por vez, até o teste real."
 ---
 
 # Criar um agente

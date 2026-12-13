@@ -2,6 +2,10 @@
 name: slide-animado
 description: Cria apresentações e slides animados em um único arquivo .html, com transição de verdade entre as telas (os elementos se transformam na tela seguinte, como o Morph do PowerPoint), bullets que entram um por um, navegação por setas, clique e swipe, tela cheia e exportação para PDF. Usar quando o aluno pedir "cria um slide animado", "faz uma apresentação", "monta um deck", "slides sobre X", "apresentação animada", "PowerPoint", "quero uns slides para minha aula/reunião/palestra" ou variações. Não usar para site de rolagem (use site-animado) nem para vídeo.
 user-invocable: true
+metadata:
+  name: slide-animado
+  version: "1.0.6"
+  description: "Cria apresentações e slides animados em um único arquivo .html, com transição de verdade entre as telas (os elementos se transformam na tela seguinte, como o Morph do PowerPoint), bullets que entram um por um, navegação por setas, clique e swipe, tela cheia e exportação para PDF."
 ---
 
 # Slide animado

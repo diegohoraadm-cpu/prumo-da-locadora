@@ -2,6 +2,10 @@
 name: video-animado
 description: Cria vídeos curtos animados (5 a 15 s) em MP4, renderizados dentro da caixa, a partir de uma composição HTML controlada por tempo. Use quando o aluno pedir "cria um vídeo animado", "vídeo de cinco segundos sobre X", "vídeo de N segundos sobre X", "animação em vídeo", "motion design", "MP4 animado", "vídeo curto animado", "anima esse texto" ou "faz um vídeo vertical/quadrado/horizontal com animação". Não usa HyperFrames nem npm, só Python, Chromium do Playwright e ffmpeg.
 user-invocable: true
+metadata:
+  name: video-animado
+  version: "1.0.6"
+  description: "Cria vídeos curtos animados (5 a 15 s) em MP4, renderizados dentro da caixa, a partir de uma composição HTML controlada por tempo."
 ---
 
 # Vídeo animado (MP4 curto, renderizado na caixa)

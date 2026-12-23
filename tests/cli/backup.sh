@@ -114,13 +114,27 @@ em_uso() {
 : >"$BACKUPS/.restauracao-pendente-x"
 em_uso "restauracao parada no meio"
 rm "$BACKUPS/.restauracao-pendente-x"
-exec 7>"$RAIZ/run/dgclaw-travas/casas.lock"
-flock -x 7
-em_uso "restauracao rodando (trava exclusiva)"
-flock -u 7
+TRAVA_BKP="$RAIZ/run/dgclaw-travas/backups.lock"
+exec 7>"$TRAVA_BKP"
 flock -s 7
-dgclaw backup listar >"$TMP/o4e.txt" 2>&1
-afirma "comando de agente em paralelo (trava compartilhada) nao atrapalha" grep -q 'podem sair, se o dono quiser' "$TMP/o4e.txt"
+em_uso "atualizacao ou restauracao com a trava dos backups"
+nega "e a trava de quem apaga e recusada" flock -x -n "$TRAVA_BKP" true
+exec 7>&-
+# A outra ponta: com um backup sendo apagado, atualizar, voltar e restaurar esperam e desistem sem mudar nada.
+cat >"$TMP/bin-flock" <<'EOF'
+#!/usr/bin/env bash
+a=(); for x in "$@"; do [ "$x" = 60 ] && x=1; a+=("$x"); done
+exec "$FLOCK_REAL" "${a[@]}"
+EOF
+mkdir -p "$TMP/caminho"; mv "$TMP/bin-flock" "$TMP/caminho/flock"; chmod +x "$TMP/caminho/flock"
+FLOCK_REAL="$(command -v flock)"; export FLOCK_REAL
+exec 7>"$TRAVA_BKP"
+flock -x 7
+for cmd in "atualizar --simular" "atualizar --voltar $BACKUPS/20260105-010101" "restaurar $BACKUPS/20260105-010101 --simular"; do
+    # shellcheck disable=SC2086 # as palavras do comando
+    PATH="$TMP/caminho:$PATH" dgclaw $cmd >"$TMP/o4f.txt" 2>&1 7>&-; rc=$?
+    afirma "$(cut -d' ' -f1,2 <<<"$cmd"): espera quem apaga e desiste sem mudar nada" bash -c "[ $rc = 1 ] && grep -q 'um backup antigo esta sendo apagado agora' '$TMP/o4f.txt'"
+done
 exec 7>&-
 ( exec -a dgclaw-de-mentira sleep 60 ) & falso_pid=$!
 printf '%s\n' "$falso_pid" >"$LIB/atualizando"

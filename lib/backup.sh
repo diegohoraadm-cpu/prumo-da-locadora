@@ -374,10 +374,10 @@ _backup_em_uso() {
     for reg in "$DG_BACKUPS"/.restauracao-pendente-*; do
         if [ -e "$reg" ] || [ -L "$reg" ]; then return 0; fi
     done
-    # O restaurar segura esta trava em modo exclusivo do comeco ao fim (com_trava_de_restauracao, no bin/dgclaw).
+    # Atualizar, voltar e restaurar seguram esta trava do comeco ao fim (com_trava_dos_backups, no bin/dgclaw).
     ( umask 077; mkdir -p "$R/run/dgclaw-travas" ) || return 0
-    flock -s -n "$R/run/dgclaw-travas/casas.lock" true || return 0
-    # O atualizar (e o --voltar) deixa o pid aqui enquanto roda; pid que ja morreu nao conta.
+    flock -x -n "$R/run/dgclaw-travas/backups.lock" true || return 0
+    # A 1.1.0 atualiza sem a trava, mas deixa o pid aqui enquanto roda; pid que ja morreu nao conta.
     pid="$(cat "$DG_LIB/atualizando" 2>/dev/null || true)"
     if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null && tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q dgclaw; then return 0; fi
     return 1

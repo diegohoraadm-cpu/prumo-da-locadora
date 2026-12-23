@@ -78,8 +78,9 @@ O sistema só mostra; quem decide é o dono. O roteiro do Admin:
    Se ele quiser guardar alguma, copie-a antes para fora do servidor (abaixo).
 3. Com o ok, rode a lista **de novo**: ela não indica nenhum se uma restauração ou atualização tiver começado.
 4. Apague uma pasta por vez, pelo caminho completo e escrito por extenso (nunca com `*` nem com variável), e sob a
-   trava da restauração: comece o comando com `flock -s -n /run/dgclaw-travas/casas.lock`. Assim ele não roda durante uma
-   restauração, e uma restauração pedida nessa hora espera. Não comece uma atualização enquanto apaga.
+   trava dos backups: comece o comando com `flock -x -n /run/dgclaw-travas/backups.lock`. Atualizar, voltar de versão e
+   restaurar seguram a mesma trava do começo ao fim: se uma delas estiver rodando, nada é apagado, e se começar nessa
+   hora, espera.
 5. Rode a lista mais uma vez e conte quanto espaço voltou.
 
 ## Restaurar

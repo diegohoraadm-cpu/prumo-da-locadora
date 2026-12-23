@@ -33,20 +33,20 @@ jq -n --arg r "http://127.0.0.1:$PORTA" --arg h "$H" --arg td "$TD" \
 # podman falso: estado do container em $T/estado; `exec ... grep` do bot.pid passa se existir $T/bun-vivo.
 cat >"$T/bin/podman" <<'SH'
 #!/usr/bin/env bash
-case "$1" in inspect) cat "$T/estado" ;; exec) [ -e "$T/bun-vivo" ] ;; esac
+case "$1" in inspect) case "$*" in *StartedAt*) cat "$T/iniciado" 2>/dev/null ;; *) cat "$T/estado" ;; esac ;; exec) [ -e "$T/bun-vivo" ] ;; esac
 SH
 # dgclaw falso: grava o pedido; com $T/conserta, o reparo deixa a saude boa.
 cat >"$T/bin/dgclaw" <<'SH'
 #!/usr/bin/env bash
 echo "$*" >>"$T/dgclaw.log"
 # Ordem: no instante do iniciar, a marca .created ja existe? (um iniciar que cai no meio nao pode ser repetido)
-[ "$1 $2" = "agente iniciar" ] && { [ -f "$T/raiz/var/lib/dgclaw/sentinela/ana.created" ] && echo sim || echo nao; } >"$T/marca-antes"
+[ "$1 $2" = "agente iniciar" ] && { [ -f "$T/raiz/var/lib/dgclaw/sentinela-agentes/ana.created" ] && echo sim || echo nao; } >"$T/marca-antes"
 [ -e "$T/iniciar-falha" ] && exit 1
 [ -e "$T/conserta" ] && { echo running >"$T/estado"; printf '{"ok":true,"agente":{"status":"idle","ptyVivo":true},"sessionId":"s1","ultimaSaidaEm":null}' >"$SAUDE"; touch "$T/bun-vivo"; }
 exit 0
 SH
 chmod +x "$T/bin/"*; export T PATH="$T/bin:$PATH"
-LOGF="$DGCLAW_RAIZ/var/log/dgclaw/sentinela.log"
+LOGF="$DGCLAW_RAIZ/var/log/dgclaw/sentinela-agentes.log"
 SAO='{"ok":true,"agente":{"status":"idle","ptyVivo":true},"sessionId":"s1","ultimaSaidaEm":null}'
 rodar() { : >"$REQ"; : >"$T/dgclaw.log"; bash "$BIN"; }
 tg() { grep -c '/sendMessage' "$REQ"; }
@@ -72,7 +72,7 @@ rodar
 ok "repetido em menos de 6 h: sem reparo e sem aviso" "$([ ! -s "$T/dgclaw.log" ] && ! grep -q admin/input "$REQ" && echo 0 || echo 1)"
 # ... e depois de 6 h volta a tratar.
 envelhece() { echo $(( $(date +%s) - 7 * 3600 )) >"$1"; touch -d '7 hours ago' "$1"; }
-envelhece "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/ana.runner"
+envelhece "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/ana.runner"
 node -e 'require(process.argv[1]).criarPush({ dataDir: process.argv[2], log() {} }).enviar({ titulo: "x" })' "$AQUI/../../web/lib/push.js" "$DGCLAW_RAIZ/var/lib/dgclaw/web"
 rodar; ok "passadas 6 h: trata de novo" "$(grep -qx 'agente reiniciar ana' "$T/dgclaw.log"; echo $?)"
 
@@ -81,12 +81,12 @@ ok "recado ao Admin diz o resultado do reparo" "$(grep -q 'prumo agente reinicia
 
 # 4. Cai, volta e cai de novo em menos de 6 h: a marca fica e segura reparo e aviso.
 printf '%s' "$SAO" >"$SAUDE"; rodar
-ok "voltou: a marca recente fica" "$([ -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/ana.runner" ] && echo 0 || echo 1)"
+ok "voltou: a marca recente fica" "$([ -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/ana.runner" ] && echo 0 || echo 1)"
 printf '{"ok":true,"agente":{"status":"errored","ptyVivo":false},"sessionId":"s1"}' >"$SAUDE"; rodar
 ok "caiu de novo em menos de 6 h: sem reparo e sem aviso" "$([ ! -s "$T/dgclaw.log" ] && ! grep -q admin/input "$REQ" && echo 0 || echo 1)"
 # ... e saudavel com a marca de mais de 6 h: a marca sai.
-printf '%s' "$SAO" >"$SAUDE"; envelhece "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/ana.runner"; rodar
-ok "bom e marca velha: estado limpo" "$([ -z "$(ls "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela")" ] && echo 0 || echo 1)"
+printf '%s' "$SAO" >"$SAUDE"; envelhece "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/ana.runner"; rodar
+ok "bom e marca velha: estado limpo" "$([ -z "$(ls "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes")" ] && echo 0 || echo 1)"
 
 # 4b. Atualizacao em andamento (pid vivo na marca): nao confere nada. Pid morto: segue.
 bash -c 'exec -a "dgclaw atualizar" sleep 60' & ATU=$!
@@ -95,15 +95,15 @@ printf '{"ok":true,"agente":{"status":"errored","ptyVivo":false},"sessionId":"s1
 ok "durante o prumo atualizar: nenhum pedido e nenhum reparo" "$([ ! -s "$REQ" ] && [ ! -s "$T/dgclaw.log" ] && echo 0 || echo 1)"
 touch -d '3 hours ago' "$DGCLAW_RAIZ/var/lib/dgclaw/atualizando"; rodar
 ok "marca do atualizar com mais de 2 h (pid vivo, cmdline certo): confere normal" "$(grep -qx 'agente reiniciar ana' "$T/dgclaw.log"; echo $?)"
-rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"*
+rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*
 kill $ATU 2>/dev/null; wait $ATU 2>/dev/null
 # pid reaproveitado (depois de um reboot): vivo, mas nao e um atualizar
 sleep 60 & OUTRO=$!; echo $OUTRO >"$DGCLAW_RAIZ/var/lib/dgclaw/atualizando"; rodar; kill $OUTRO 2>/dev/null; wait $OUTRO 2>/dev/null
 ok "marca com pid vivo de outro processo: confere normal" "$(grep -qx 'agente reiniciar ana' "$T/dgclaw.log"; echo $?)"
-rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"*
+rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*
 echo 999999 >"$DGCLAW_RAIZ/var/lib/dgclaw/atualizando"; rodar
 ok "marca de atualizacao com pid morto: confere normal" "$(grep -qx 'agente reiniciar ana' "$T/dgclaw.log"; echo $?)"
-rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/atualizando" "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"*; printf '%s' "$SAO" >"$SAUDE"
+rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/atualizando" "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*; printf '%s' "$SAO" >"$SAUDE"
 
 # 5. Telegram ligado, plugin vivo nao: reinicia, o reparo conserta, aviso de "consertei" pelo bot.
 jq -n --arg e /home/agente/.dgclaw/tg2 '{versao: 1, telegram: {ligado: true, estado_dir: $e}}' >"$H/.dgclaw/canais.json"
@@ -119,7 +119,7 @@ ok "aviso pelo bot do agente, para o chat do dono (.env e access.json do estado_
 ok "o aviso diz que consertou" "$(grep sendMessage "$REQ" | grep -q 'consertei'; echo $?)"
 ok "o token nao aparece no ps" "$([ ! -s "$T/ps.txt" ] && echo 0 || echo 1)"
 ok "o token nao aparece no log" "$(! grep -qF "$BOT" "$LOGF"; echo $?)"
-rm -f "$T/conserta"; touch "$T/bun-vivo"; rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"*
+rm -f "$T/conserta"; touch "$T/bun-vivo"; rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*
 
 # 6. Plugin desinstalado: reparar.
 echo '{}' >"$H/.claude/plugins/installed_plugins.json"; rodar
@@ -127,9 +127,9 @@ ok "plugin ausente: prumo agente reparar" "$(grep -qx 'agente reparar ana' "$T/d
 printf '{"plugins":{"telegram@claude-plugins-official":[{}]}}' >"$H/.claude/plugins/installed_plugins.json"
 
 # 7. Bot do Telegram morto e o reinicio nao resolve: avisa, sem prometer o caso do outro computador.
-rm -f "$T/bun-vivo" "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"*; rodar
+rm -f "$T/bun-vivo" "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*; rodar
 ok "telegram mudo: reinicia e avisa que nao resolveu" "$(grep -qx 'agente reiniciar ana' "$T/dgclaw.log" && grep sendMessage "$REQ" | grep -q 'n%C3%A3o+resolveu' && ! grep sendMessage "$REQ" | grep -q 'outro+computador'; echo $?)"
-touch "$T/bun-vivo"; rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"*
+touch "$T/bun-vivo"; rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*
 
 # 7b. Turno sem resposta: reinicia, a saude volta, mas o turno continua; o aviso pede uma mensagem nova.
 python3 - "$TD/s1.jsonl" <<'PY'
@@ -144,7 +144,7 @@ PY
 touch -d '30 minutes ago' "$TD/s1.jsonl"; touch "$T/conserta"; rodar; rm -f "$T/conserta"
 ok "turno sem resposta: reiniciar" "$(grep -qx 'agente reiniciar ana' "$T/dgclaw.log"; echo $?)"
 ok "erro segue no turno: pede mensagem nova, nao diz consertei" "$(grep sendMessage "$REQ" | grep -q 'erro+continua' && ! grep sendMessage "$REQ" | grep -q 'consertei'; echo $?)"
-rm -f "$TD/s1.jsonl" "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"*
+rm -f "$TD/s1.jsonl" "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*
 
 # 8. Login vencido no ultimo turno: aviso com a frase do saude_sessao, sem reiniciar.
 python3 - "$TD/s1.jsonl" <<'PY'
@@ -159,7 +159,7 @@ PY
 rodar
 ok "login vencido no turno: sem reiniciar" "$([ ! -s "$T/dgclaw.log" ] && echo 0 || echo 1)"
 ok "login vencido no turno: avisa pelo bot" "$(grep -q "problema 'turno'" "$REQ" && [ "$(tg)" = 1 ] && echo 0 || echo 1)"
-rm -f "$TD/s1.jsonl" "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"*
+rm -f "$TD/s1.jsonl" "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*
 
 # 9. Sem credencial: login, sem reparo. Container parado: aviso, sem reparo.
 rm -f "$H/.claude/.credentials.json"; rodar
@@ -168,23 +168,36 @@ echo exited >"$T/estado"; rodar
 ok "container parado: aviso, sem reparo" "$([ ! -s "$T/dgclaw.log" ] && grep -q "problema 'parado'" "$REQ" && echo 0 || echo 1)"
 
 # 9b. exited: nada e feito alem do aviso, que cita o comando do servidor.
-rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"*; echo exited >"$T/estado"; rodar
-ok "exited: sem agente iniciar, sem marca created" "$([ ! -s "$T/dgclaw.log" ] && [ ! -e "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/ana.created" ] && echo 0 || echo 1)"
+rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*; echo exited >"$T/estado"; rodar
+ok "exited: sem agente iniciar, sem marca created" "$([ ! -s "$T/dgclaw.log" ] && [ ! -e "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/ana.created" ] && echo 0 || echo 1)"
 ok "aviso de parado cita sudo prumo agente iniciar ana" "$(grep -qF 'sudo+prumo+agente+iniciar+ana' "$REQ"; echo $?)"
 # 9c. created que sobe: um iniciar, marca, sem aviso.
 printf '{"claudeAiOauth":{"refreshToken":"x"}}' >"$H/.claude/.credentials.json"
-rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"*; echo created >"$T/estado"; touch "$T/conserta"; rodar; rm -f "$T/conserta"
-ok "created que sobe: um agente iniciar ana, marca e nenhum aviso" "$([ "$(cat "$T/dgclaw.log")" = 'agente iniciar ana' ] && [ -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/ana.created" ] && ! grep -q admin/input "$REQ" && [ "$(tg)" = 0 ] && echo 0 || echo 1)"
+rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*; echo created >"$T/estado"; touch "$T/conserta"; rodar; rm -f "$T/conserta"
+ok "created que sobe: um agente iniciar ana, marca e nenhum aviso" "$([ "$(cat "$T/dgclaw.log")" = 'agente iniciar ana' ] && [ -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/ana.created" ] && ! grep -q admin/input "$REQ" && [ "$(tg)" = 0 ] && echo 0 || echo 1)"
 # 9d. created que nao sobe: uma tentativa so, o aviso sai; segunda rodada nao repete nada.
-rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"*; echo created >"$T/estado"; rodar
+rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*; echo created >"$T/estado"; rodar
 ok "created que nao sobe: uma tentativa e o aviso de parado" "$([ "$(cat "$T/dgclaw.log")" = 'agente iniciar ana' ] && grep -q "problema 'parado'" "$REQ" && echo 0 || echo 1)"
 rodar
 ok "duas rodadas dentro de 6 h: nao tenta de novo e nao avisa de novo" "$([ ! -s "$T/dgclaw.log" ] && ! grep -q admin/input "$REQ" && echo 0 || echo 1)"
+# 9d2. marcas da sentinela do servidor (/var/lib/dgclaw/sentinela, sem "-agentes").
+MARCAS="$DGCLAW_RAIZ/var/lib/dgclaw/sentinela"; mkdir -p "$MARCAS/parados" "$MARCAS/bloqueados"
+limpa_estado() { rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"*; }
+echo vida-1 >"$T/iniciado"; echo vida-1 >"$MARCAS/parados/ana"; limpa_estado; echo exited >"$T/estado"; rodar
+ok "parado pelo dono: nenhum aviso" "$(! grep -q admin/input "$REQ" && [ ! -s "$T/dgclaw.log" ]; echo $?)"
+echo vida-2 >"$T/iniciado"; limpa_estado; rodar
+ok "marca de outra vida do container: avisa" "$(grep -q "problema 'parado'" "$REQ"; echo $?)"
+rm -f "$MARCAS/parados/ana" "$T/iniciado"
+touch "$MARCAS/bloqueados/ana"; limpa_estado; echo created >"$T/estado"; rodar
+ok "bloqueado no isolamento: nunca liga, e avisa" "$([ ! -s "$T/dgclaw.log" ] && grep -q "problema 'parado'" "$REQ"; echo $?)"
+rm -f "$MARCAS/bloqueados/ana"; touch "$MARCAS/emergencia-ativa"; limpa_estado; rodar
+ok "corte de emergencia: nunca liga" "$([ ! -s "$T/dgclaw.log" ]; echo $?)"
+rm -f "$MARCAS/emergencia-ativa"; limpa_estado; echo created >"$T/estado"; rodar
 # 9e. marca created vencida: tenta de novo (a do aviso de parado tambem venceu).
-envelhece "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/ana.created"; rodar
+envelhece "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/ana.created"; rodar
 ok "marca created vencida: tenta de novo" "$([ "$(cat "$T/dgclaw.log")" = 'agente iniciar ana' ] && echo 0 || echo 1)"
 # 9f. iniciar que falha: a marca ja estava gravada quando ele rodou, entao a rodada seguinte nao repete.
-rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela/"* "$T/marca-antes"; echo created >"$T/estado"; touch "$T/iniciar-falha"; rodar
+rm -f "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/"* "$T/marca-antes"; echo created >"$T/estado"; touch "$T/iniciar-falha"; rodar
 ok "iniciar que falha no meio: a marca .created ja existia quando ele rodou" "$([ "$(cat "$T/marca-antes" 2>/dev/null)" = sim ] && echo 0 || echo 1)"
 rodar; rm -f "$T/iniciar-falha"
 ok "e a rodada seguinte nao tenta de novo" "$([ ! -s "$T/dgclaw.log" ] && echo 0 || echo 1)"

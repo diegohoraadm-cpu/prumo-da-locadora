@@ -106,15 +106,16 @@ caso_aviso_ensaio_so_descreve() {
     limpar_cenario
 }
 
-caso_sentinela_instala_e_liga_o_timer() {
+caso_sentinela_dos_agentes_instala_e_liga_o_timer() {
     novo_cenario
     afirma "a instalacao termina" instalacao_basica
     local u="$RAIZ/etc/systemd/system"
-    afirma "a unidade roda a sentinela do app como root" tem "$u/dgclaw-sentinela.service" "ExecStart=/usr/bin/bash /opt/dgclaw/app/bin/dgclaw-sentinela"
-    afirma "a cada 10 minutos" tem "$u/dgclaw-sentinela.timer" "OnUnitActiveSec=10min"
-    afirma "o timer foi ligado" tem "$STUB_LOG" "systemctl enable dgclaw-sentinela.timer"
-    nega "sem Persistent (o timer nao tem OnCalendar)" tem "$u/dgclaw-sentinela.timer" "Persistent"
-    nega "o timer nunca e reiniciado (o atualizar roda este instalador)" tem "$STUB_LOG" "systemctl restart dgclaw-sentinela.timer"
+    afirma "a unidade roda a sentinela do app como root" tem "$u/dgclaw-sentinela-agentes.service" "ExecStart=/usr/bin/bash /opt/dgclaw/app/bin/dgclaw-sentinela"
+    afirma "a cada 10 minutos" tem "$u/dgclaw-sentinela-agentes.timer" "OnUnitActiveSec=10min"
+    afirma "o timer foi ligado" tem "$STUB_LOG" "systemctl enable dgclaw-sentinela-agentes.timer"
+    nega "sem Persistent (o timer nao tem OnCalendar)" tem "$u/dgclaw-sentinela-agentes.timer" "Persistent"
+    nega "o timer nunca e reiniciado (o atualizar roda este instalador)" tem "$STUB_LOG" "systemctl restart dgclaw-sentinela-agentes.timer"
+    afirma "a unidade sem -agentes e a da sentinela do servidor" tem "$u/dgclaw-sentinela.service" "seguranca/sentinela/sentinela.py rodar"
     limpar_cenario
 }
 

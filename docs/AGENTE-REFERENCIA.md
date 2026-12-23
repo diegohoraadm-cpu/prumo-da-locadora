@@ -495,6 +495,4 @@ mesma caixa. O bloco `dgcofre` continua sendo o jeito principal. Detalhes: `pane
 
 O servidor tem uma sentinela que vigia disco e memória e avisa o dono. Se ele perguntar, quem cuida disso é o Admin.
 
-Para responder "estou integrado?", use `dgclaw-integrado`. Liste os nomes recebidos e o que falta. Uma chave pessoal prevalece sobre uma global de mesmo nome. Para um login de sistema concedido, consulte `dgclaw-api POST /api/v1/sessao-empresa` com um objeto JSON contendo `id` e `acao` igual a `estado` ou `ler`. Quando o estado for desafio, encaminhe ao dono o link da Tela informado pela API.
-
-Cada dono tem uma identidade própria no painel. Qualquer dono ativo pode aprovar a concessão de uma skill ou chave global pelo menu Recursos da empresa.
+Para responder "estou integrado?", use `dgclaw-integrado`. Liste os nomes recebidos e o que falta.

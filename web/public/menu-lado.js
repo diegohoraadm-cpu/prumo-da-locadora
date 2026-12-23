@@ -111,7 +111,7 @@
     { id: 'dia', nome: 'Dia a dia', ico: 'i-calendar', chaves: ['rotinas', 'lembretes', 'sessoes'] },
     { id: 'ferramentas', nome: 'Ferramentas', ico: 'i-package', chaves: ['skills', 'apps', 'integracoes', 'conectar', 'faceid', 'anonimizar'] },
     { id: 'operacao', nome: 'Operação', ico: 'i-activity', chaves: ['status', 'operations', 'costs', 'logs'] },
-    { id: 'seguranca', nome: 'Segurança', ico: 'i-shield', chaves: ['seguranca', 'cofre', 'empresa', 'avisos', 'suporte', 'colaboradores', 'senha'] },
+    { id: 'seguranca', nome: 'Segurança', ico: 'i-shield', chaves: ['seguranca', 'cofre', 'avisos', 'suporte', 'colaboradores', 'senha'] },
   ];
   const GRUPO_CONEXOES = { id: 'conexoes', nome: 'Conexões', ico: 'i-globe' };
   const CHAVES_FIXAS = ['arquivos'];
@@ -129,7 +129,7 @@
     fixo('faceid', LINK_FACEID, 'gm-faceid');
     if (!colab) fixo('anonimizar', LINK_ANONIMIZAR, 'gm-anonimizar');
     if (!colab) itens.push({ chave: 'senha', nome: LINK_SENHA.nome, ico: LINK_SENHA.ico, href: LINK_SENHA.href, tour: 'gm-senha' });
-    if (mostraLogs(ag, colab)) itens.push({ chave: 'empresa', nome: 'Recursos da empresa', ico: 'i-vault', href: '/empresa?agente=admin' });
+    // "Recursos da empresa" (cofre global) fica fora do menu do Prumo da Locadora: um dono, uma locadora, cofre por agente.
     if (mostraLogs(ag, colab)) fixo('logs', LINK_LOGS, 'gm-logs');
     // Convidar colaborador: só o dono, e nunca para o Admin (o Admin mexe no servidor inteiro)
     if (!colab && ag && ag.tipo !== 'admin' && id) {

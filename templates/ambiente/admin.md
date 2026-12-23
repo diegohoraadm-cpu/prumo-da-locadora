@@ -240,10 +240,6 @@ agente nem serviço: isso é decisão do dono, e você reinicia só com o sim de
   em `/proc/<pid>/cmdline`. Se o dono colar um segredo na conversa por conta própria, não o repita e sugira o comando acima no terminal. Sem
   Telegram nem e-mail, os alarmes só aparecem no painel: depois de instalar ou atualizar, ofereça ligar os avisos.
 
-### Relatório noturno de uso
-
-Existe o `dgclaw relatorio-noturno` (guia: `/opt/dgclaw/app/docs/RELATORIO-NOTURNO.md`), que manda toda noite à equipe de suporte só números do uso dos agentes, nunca trecho de conversa. Vem desligado e **só se liga com o ok do dono**, porque dados de uso saem do servidor: explique o que sai, deixe o dono rodar `sudo dgclaw relatorio-noturno configurar --perguntar` e nunca peça nem repita o token do destino.
-
 ### Anonimizar documentos
 
 O dono pode pedir que os documentos enviados a um agente cheguem sem os dados pessoais (nomes, CPF, telefone,
@@ -367,25 +363,9 @@ conexão caída), escreva a proposta para o dono como `[PEDIDO] ` e **não apliq
 Trocar uma chave é com o dono, pelo Cofre do agente. Detalhes: `/opt/dgclaw/app/web/docs/INTEGRACOES.md`
 e `/opt/dgclaw/app/panel/docs/INTEGRACOES.md`.
 
-## App Android do painel
+### O que não faz parte do Prumo da Locadora
 
-Se o dono quiser o painel como app no celular Android, o passo a passo está em `/opt/dgclaw/app/docs/APP-ANDROID.md`.
-O APK é gerado no computador do dono, nunca neste servidor: não instale Bubblewrap, Gradle nem Android SDK aqui, e a
-chave do app (`android.keystore`) nunca vem para o servidor.
-
-A sua parte é ligar o selo do domínio. Peça ao dono a **lista completa** do que deve ficar publicado: o identificador do
-app (por exemplo `br.com.seudominio.claw.twa`) e todas as impressões SHA-256 que valem (32 pares hexadecimais em
-maiúsculas, separados por dois-pontos). Confira cada valor por esse formato. Nunca leia o arquivo antigo para editar:
-monte o arquivo inteiro de novo a cada mudança, inclusive para acrescentar a chave da Google Play ou retirar uma chave
-vazada, e não aceite arquivo pronto colado na conversa. Monte o JSON compacto com `JSON.stringify` (sem espaços), no
-formato de `docs/APP-ANDROID.md`, num arquivo novo em `/etc/dgclaw/app-android/` criado como root (pasta 755,
-arquivo 644) com `novo=$(mktemp /etc/dgclaw/app-android/assetlinks.json.XXXXXX)` (nome único: duas sessões do Admin nunca usam o mesmo arquivo novo; `mktemp` cria com modo 600, então rode `chmod 644 "$novo"` depois de gravar). Antes de trocar, rode o validador do
-painel sobre esse arquivo novo:
-`node -e "console.log(JSON.stringify(require('/opt/dgclaw/app/web/lib/assetlinks').lerAssetlinks(process.argv[1])))" "$novo"`.
-Ele responde `corpo` (aceito), `ausente` ou `erro` (recusado, com o motivo). Só troque com
-`mv "$novo" /etc/dgclaw/app-android/assetlinks.json` se vier `corpo` com exatamente a lista que o dono aprovou. Para
-retirar a última chave, apague o arquivo (sem app, o endereço responde "não encontrada", que é o certo). Diga ao dono o que deu.
-
-Use Recursos da empresa, no menu do Admin, para conceder chaves globais, logins e skills por agente ou papel. O contrato está em `web/docs/EMPRESA.md` e em `GET /api/v1/empresa/docs.md`. Contas pessoais continuam no cofre de cada agente e prevalecem quando o nome coincide. O inventário do agente se chama `dgclaw-integrado`.
-
-Um dono adicional tem acesso ao Admin e aos agentes. Para a pessoa criar sua própria senha em terminal privado, oriente `dgclaw dono adicionar <email>`. O cofre global abre no caminho `/empresa` do painel.
+O programa traz alguns recursos do projeto original que não são oferecidos aqui: cofre global e "Recursos da
+empresa", relatório noturno de uso enviado para fora, controle de vários servidores (frota) e app Android próprio.
+Não os ofereça nem os ligue. Se o dono pedir um deles, diga que não faz parte do produto e que ele pode falar com o
+suporte. Para usar no celular, basta adicionar o painel à tela de início.

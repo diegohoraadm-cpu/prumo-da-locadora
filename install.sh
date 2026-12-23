@@ -2165,15 +2165,16 @@ FIM
     executar systemctl start --no-block dgclaw-checar-atualizacao.service
 }
 
-# --- 9c. sentinela ----------------------------------------------------------------
-# configurar_sentinela: a SENTINELA (docs/EMERGENCIA.md, secao 2.4). Um timer de 10 min roda
+# --- 9c. sentinela dos agentes --------------------------------------------------------
+# configurar_sentinela_agentes: a SENTINELA DOS AGENTES (docs/EMERGENCIA.md, secao 2.4). Um timer de 10 min roda
 # bin/dgclaw-sentinela como root: confere cada agente, tenta uma vez o reparo seguro e avisa o dono.
-# Instalacao antiga ganha a Sentinela no proximo `prumo atualizar`, que roda este instalador.
-configurar_sentinela() {
+# Instalacao antiga ganha a Sentinela no proximo `prumo atualizar`, que roda este instalador. Ate a 1.0.7 ela usava o nome
+# dgclaw-sentinela, que agora e da sentinela do servidor (secao 9d2): aquela unidade e regravada la, e o timer muda junto.
+configurar_sentinela_agentes() {
     local p_app="${DG_APP#"$R"}"
-    cat <<FIM | escrever_arquivo "$DG_UNITS/dgclaw-sentinela.service" 644
+    cat <<FIM | escrever_arquivo "$DG_UNITS/dgclaw-sentinela-agentes.service" 644
 [Unit]
-Description=Prumo da Locadora sentinela: confere se cada agente responde e avisa o dono
+Description=Prumo da Locadora sentinela dos agentes: confere se cada agente responde e avisa o dono
 
 [Service]
 Type=oneshot
@@ -2181,7 +2182,7 @@ User=root
 ExecStart=/usr/bin/bash $p_app/bin/dgclaw-sentinela
 TimeoutStartSec=1h
 FIM
-    cat <<'FIM' | escrever_arquivo "$DG_UNITS/dgclaw-sentinela.timer" 644
+    cat <<'FIM' | escrever_arquivo "$DG_UNITS/dgclaw-sentinela-agentes.timer" 644
 [Unit]
 Description=Prumo da Locadora sentinela dos agentes (a cada 10 minutos)
 
@@ -2195,8 +2196,8 @@ FIM
     # Sem `restart`: a unidade le o script a cada rodada, e reiniciar o timer no meio do `prumo atualizar`
     # dispararia uma rodada com os containers sendo trocados (a propria Sentinela tambem se segura pela marca).
     executar systemctl daemon-reload
-    executar systemctl enable dgclaw-sentinela.timer
-    systemctl is-active --quiet dgclaw-sentinela.timer || executar systemctl start dgclaw-sentinela.timer
+    executar systemctl enable dgclaw-sentinela-agentes.timer
+    systemctl is-active --quiet dgclaw-sentinela-agentes.timer || executar systemctl start dgclaw-sentinela-agentes.timer
 }
 
 # --- 9e. limpeza diaria das chaves do suporte ---------------------------------------
@@ -2558,7 +2559,7 @@ configurar_sentinela() {
     criar_pasta 750 "$DG_LOG"
     cat <<FIM | escrever_arquivo "$DG_UNITS/dgclaw-sentinela.service" 644
 [Unit]
-Description=DG Claw sentinela do servidor (disco, memoria, agentes e servicos)
+Description=Prumo da Locadora sentinela do servidor (disco, memoria, agentes e servicos)
 
 [Service]
 Type=oneshot
@@ -2573,7 +2574,7 @@ TimeoutStartSec=55
 FIM
     cat <<'FIM' | escrever_arquivo "$DG_UNITS/dgclaw-sentinela.timer" 644
 [Unit]
-Description=DG Claw sentinela do servidor (a cada minuto)
+Description=Prumo da Locadora sentinela do servidor (a cada minuto)
 
 [Timer]
 OnBootSec=1min
@@ -2604,7 +2605,7 @@ FIM
     fi
     if [ ! -e "$DG_ETC/sentinela.conf" ]; then
         cat <<'FIM' | escrever_arquivo "$DG_ETC/sentinela.conf" 600
-# DG Claw: configuracao da sentinela do servidor (docs/SENTINELA.md).
+# Prumo da Locadora: configuracao da sentinela do servidor (docs/SENTINELA.md).
 # Formato CHAVE=valor, lido linha a linha (nunca executado). Para mudar sem aparecer no historico do shell:
 #   sudo dgclaw sentinela configurar --perguntar
 # As linhas abaixo mostram os padroes. Este arquivo nunca e reescrito pelo instalador.
@@ -2683,7 +2684,7 @@ WantedBy=timers.target
 FIM
     if [ ! -e "$DG_ETC/relatorio-noturno.conf" ]; then
         cat <<'FIM' | escrever_arquivo "$DG_ETC/relatorio-noturno.conf" 600
-# DG Claw: configuracao do relatorio noturno de uso (docs/RELATORIO-NOTURNO.md).
+# Prumo da Locadora: configuracao do relatorio noturno de uso (docs/RELATORIO-NOTURNO.md).
 # So para quem esta em plano de manutencao. Vem DESLIGADO: ligue com `sudo dgclaw relatorio-noturno ligar`.
 # Formato CHAVE=valor, lido linha a linha (nunca executado). Para mudar sem aparecer no historico do shell:
 #   sudo dgclaw relatorio-noturno configurar --perguntar
@@ -3063,7 +3064,7 @@ main() {
     configurar_admin
     ligar_web
     configurar_aviso_atualizacao
-    configurar_sentinela
+    configurar_sentinela_agentes
     configurar_boletins_seguranca
     configurar_ronda_seguranca
     configurar_suporte_limpar

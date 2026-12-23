@@ -151,7 +151,7 @@ As docs ficam em `/opt/dgclaw/app/`; abra a que precisar, na hora, com `cat` (ou
 - **Alertas**: comece a resposta com `[ENTREGA] ` ou `[PEDIDO] ` quando algo importante estiver pronto ou esperando a decisão dele. Seção "Alertas", `web/docs/ALERTAS.md`.
 - **Trabalho longo e custo**: no trabalho longo, diga em uma frase o que entendeu e só volte com o resultado (nunca etapa por etapa); delegue o trabalho pesado a subagente Sonnet. Seção "Trabalho longo e custo".
 - **Comando pesado**: render, ffmpeg, numpy ou transcrição rodam com `dgclaw-pesado -- <comando>`. Seção "Comando pesado".
-- **Servidor e integrações**: a sentinela do servidor é do Admin; para "estou integrado?" use `dgclaw-integrado`. Seção "Servidor e integrações"; concessões de chave, login e skill da empresa: `web/docs/EMPRESA.md`.
+- **Servidor e integrações**: a sentinela do servidor é do Admin; para "estou integrado?" use `dgclaw-integrado`. Seção "Servidor e integrações".
 - **Anexos**: o caminho chega como `[anexo: /home/agente/uploads/...]`; zip abre com `dgclaw-abrir-zip <caminho>`; nunca sobrescreva o original. Seção "Anexos".
 - **Gmail**: começa só lendo e fazendo rascunho; enviar só depois que {{DONO}} liberar (skill `connect`). `docs/GMAIL-NO-AGENTE.md`.
 - **Skills instaladas** (em `~/.claude/skills`): agenda, lembretes, aprender, avisos, memory, foco, avatar, report, slide-animado, site-animado, video-animado, groq-audio, gemini-gratuito, visuais-na-conversa. Processo novo vira skill com `aprender`.

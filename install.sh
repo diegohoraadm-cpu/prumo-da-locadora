@@ -1548,7 +1548,7 @@ configurar_agentes_no_boot() {
     criar_pasta 700 "$DG_LIB/sentinela/ligar-no-boot"
     cat <<FIM | escrever_arquivo "$DG_UNITS/dgclaw-agentes.service" 644
 [Unit]
-Description=DG Claw: liga no boot os agentes autorizados a ligar sozinhos
+Description=Prumo da Locadora: liga no boot os agentes autorizados a ligar sozinhos
 Wants=network-online.target
 After=network-online.target podman.socket dgclaw-firewall.service
 # Sem a cerca de rede de pe, nenhum agente e ligado (se a firewall falhar no boot esta unidade falha junto).
@@ -1575,7 +1575,7 @@ WantedBy=multi-user.target
 FIM
     cat <<FIM | escrever_arquivo "$DG_UNITS/dgclaw-agentes-conferir.service" 644
 [Unit]
-Description=DG Claw: revoga a autorizacao de ligar no boot de agente parado por fora da CLI
+Description=Prumo da Locadora: revoga a autorizacao de ligar no boot de agente parado por fora da CLI
 
 [Service]
 Type=oneshot
@@ -1584,7 +1584,7 @@ ExecStart=${DG_BIN#"$R"}/dgclaw agente conferir-autorizacoes
 FIM
     cat <<'FIM' | escrever_arquivo "$DG_UNITS/dgclaw-agentes-conferir.timer" 644
 [Unit]
-Description=DG Claw: confere as autorizacoes de ligar no boot (a cada 2 minutos, depois do boot)
+Description=Prumo da Locadora: confere as autorizacoes de ligar no boot (a cada 2 minutos, depois do boot)
 
 [Timer]
 OnBootSec=5min
@@ -2533,7 +2533,7 @@ FIM
 # (dgclaw-sentinela.timer chama seguranca/sentinela/sentinela.py rodar, Python da biblioteca padrao, como root) e avisa o dono.
 # Tambem protege o que nao pode morrer quando a memoria acaba: o ssh e o caddy ganham um drop-in de OOMScoreAdjust (o do
 # dgclaw-web esta na propria unidade) e o journal ganha um teto. Regras de atualizacao: o /etc/dgclaw/sentinela.conf so e criado
-# se nao existir (quem configura e `dgclaw sentinela configurar`, linha a linha) e o teto do journal so entra se a pessoa
+# se nao existir (quem configura e `prumo sentinela configurar`, linha a linha) e o teto do journal so entra se a pessoa
 # nao tiver definido o dela. Nada aqui reinicia ssh, caddy ou agente: o drop-in vale na proxima vez que subirem.
 unidade_existe() { command -v systemctl >/dev/null 2>&1 && systemctl cat "$1" >/dev/null 2>&1; }
 
@@ -2638,7 +2638,7 @@ FIM
     ligar_unidade dgclaw-sentinela.timer
     # Roda logo: depois de instalar ou atualizar, o painel nao pode esperar um minuto para ter o primeiro estado.
     executar systemctl start --no-block dgclaw-sentinela.service
-    info "sentinela do servidor instalada. Sem Telegram ou e-mail configurados, os alarmes so aparecem no painel: ligue os avisos com: sudo dgclaw sentinela configurar --perguntar (docs/SENTINELA.md)."
+    info "sentinela do servidor instalada. Sem Telegram ou e-mail configurados, os alarmes so aparecem no painel: ligue os avisos com: sudo prumo sentinela configurar --perguntar (docs/SENTINELA.md)."
 }
 
 # --- 9d3. relatorio noturno de uso ------------------------------------------------------
@@ -2657,7 +2657,7 @@ configurar_relatorio_noturno() {
     criar_pasta 750 "$DG_LOG"
     cat <<FIM | escrever_arquivo "$DG_UNITS/dgclaw-relatorio-noturno.service" 644
 [Unit]
-Description=DG Claw relatorio noturno de uso (so numeros, sem conversa)
+Description=Prumo da Locadora relatorio noturno de uso (so numeros, sem conversa)
 After=network-online.target
 Wants=network-online.target
 
@@ -2671,7 +2671,7 @@ TimeoutStartSec=600
 FIM
     cat <<'FIM' | escrever_arquivo "$DG_UNITS/dgclaw-relatorio-noturno.timer" 644
 [Unit]
-Description=DG Claw relatorio noturno de uso (uma vez por noite)
+Description=Prumo da Locadora relatorio noturno de uso (uma vez por noite)
 
 [Timer]
 OnCalendar=*-*-* 02:30:00

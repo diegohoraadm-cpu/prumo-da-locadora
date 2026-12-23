@@ -90,7 +90,7 @@
   }
 
   function pastasHtml(lista) {
-    if (!Array.isArray(lista) || !lista.length) return '<p class="sd-vazio">A lista das maiores pastas só é montada quando o disco passa do limite de aviso, ou quando você roda "sudo dgclaw sentinela levantar".</p>';
+    if (!Array.isArray(lista) || !lista.length) return '<p class="sd-vazio">A lista das maiores pastas só é montada quando o disco passa do limite de aviso, ou quando você roda "sudo prumo sentinela levantar".</p>';
     return '<ul class="sd-lista">' + lista.map(p => '<li><b>' + esc(gb(p.gb)) + '</b> <span class="sd-caminho">' + esc(p.caminho || '') + '</span></li>').join('') + '</ul>';
   }
 
@@ -197,7 +197,7 @@
       porque: 'Nada muda no seu servidor sem aparecer aqui. Você vê o que foi feito e quanto adiantou.' },
     { alvo: '#sdCanais', titulo: 'Onde os avisos chegam',
       oque: 'Os canais pelos quais a sentinela avisa: Telegram, e-mail e pulso externo. O painel e o celular avisam sempre.',
-      como: 'Cada canal aparece como Ligado ou Não configurado. A sentinela não mostra endereço, senha nem token, só se o canal está configurado. Quem configura é você, no terminal do servidor, com sudo dgclaw sentinela configurar --perguntar; o Admin explica o passo a passo.',
+      como: 'Cada canal aparece como Ligado ou Não configurado. A sentinela não mostra endereço, senha nem token, só se o canal está configurado. Quem configura é você, no terminal do servidor, com sudo prumo sentinela configurar --perguntar; o Admin explica o passo a passo.',
       porque: 'Um alarme que só toca no painel não acorda ninguém de madrugada. O Telegram e o pulso externo avisam mesmo com o servidor travado.' },
     { alvo: '#sdTestar', titulo: 'Testar avisos',
       oque: 'Um botão que manda um aviso de teste em cada canal configurado e mostra qual chegou e qual falhou.',
@@ -251,7 +251,7 @@
         return;
       }
       if (!r.ok || !json || json.ok === false) {
-        saida.innerHTML = erroHtml((json && json.erro) || ('O servidor respondeu ' + r.status + ' e não explicou o motivo. Rode "sudo dgclaw sentinela testar-avisos" no servidor.'));
+        saida.innerHTML = erroHtml((json && json.erro) || ('O servidor respondeu ' + r.status + ' e não explicou o motivo. Rode "sudo prumo sentinela testar-avisos" no servidor.'));
         return;
       }
       saida.innerHTML = resultadoTesteHtml(json);

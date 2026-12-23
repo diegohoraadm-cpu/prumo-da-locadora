@@ -47,7 +47,7 @@ afirma "cgroup-parent com sublinhado, nao hifen" grep -q -- '--cgroup-parent dgc
 nega "sem memory.high no principal" grep -q -- 'memory.high' <<<"$c"
 slice="$DGCLAW_RAIZ/etc/systemd/system/dgclaw_principal.slice"
 afirma "o arquivo do slice foi gravado" test -f "$slice"
-igual "e traz o MemoryLow" "$(printf '[Unit]\nDescription=DG Claw: agente principal (memoria protegida)\n\n[Slice]\nMemoryLow=3328M\n')" "$(cat "$slice")"
+igual "e traz o MemoryLow" "$(printf '[Unit]\nDescription=Prumo da Locadora: agente principal (memoria protegida)\n\n[Slice]\nMemoryLow=3328M\n')" "$(cat "$slice")"
 afirma "o systemd foi recarregado" grep -q '^systemctl daemon-reload' "$STUB_LOG"
 afirma "e o MemoryLow foi posto no slice em execucao" grep -q '^systemctl set-property --runtime dgclaw_principal.slice MemoryLow=3328M' "$STUB_LOG"
 afirma "a criacao diz o papel, a garantia e o oom" grep -q 'prioridade do container dgclaw-pa: agente principal, protegido: oom_score_adj -900, memoria protegida de 3328 MB' "$TMP/saida.txt"
@@ -187,7 +187,7 @@ mb_bytes 5000 >"$STUB_ESTADO/uso-dgclaw-pri"
 : >"$STUB_LOG"
 criar_agente ad1 --nome X
 nega "uso 5000 MB + media 5000 MB = 10000 > 6656: o criar falha" test "$?" -eq 0
-afirma "explica os numeros e a saida certa" grep -q 'com o agente ad1 esta VPS fica no limite de memoria: os 1 agentes usam hoje 5000 MB (media de 5000 MB cada) e, com mais um, a previsao e de 10000 MB para 6656 MB disponiveis (RAM de 8192 MB menos a reserva de 1536 MB para o sistema e o DG Claw). O certo e aumentar a memoria da VPS ou criar outra VPS para este agente' "$TMP/saida.txt"
+afirma "explica os numeros e a saida certa" grep -q 'com o agente ad1 esta VPS fica no limite de memoria: os 1 agentes usam hoje 5000 MB (media de 5000 MB cada) e, com mais um, a previsao e de 10000 MB para 6656 MB disponiveis (RAM de 8192 MB menos a reserva de 1536 MB para o sistema e o Prumo da Locadora). O certo e aumentar a memoria da VPS ou criar outra VPS para este agente' "$TMP/saida.txt"
 afirma "traz a dica do --mesmo-assim" grep -q 'dgclaw agente criar ad1 ... --mesmo-assim' "$TMP/saida.txt"
 nega "nenhum container, rede ou casa" bash -c "grep -q '^podman create .*dgclaw-ad1\|^podman network create .*dgclaw-ad1' '$STUB_LOG' || test -e '$LIB/agentes/ad1'"
 nega "nada no agentes.json" grep -q '"ad1"' "$ETC/agentes.json"
@@ -303,7 +303,7 @@ echo imagem-nova-n1 >"$STUB_ESTADO/imagem-id"
 echo "$(mb_bytes 10240) 100000 100000 4096" >"$STUB_ESTADO/lim-dgclaw-ad1"
 : >"$STUB_LOG"; dgclaw agente recriar ad1 --forcar >"$TMP/rec.txt" 2>&1
 igual "atual 10240 MB, maior que o calculado: o container novo fica com 10240m" "10240m" "$(limite_criado ad1 | cut -d' ' -f1)"
-afirma "o texto diz que manteve" grep -q 'mantido o limite atual de 10240 MB, maior que o calculado (6656 MB); o DG Claw nunca reduz o limite de um agente que ja existe' "$TMP/rec.txt"
+afirma "o texto diz que manteve" grep -q 'mantido o limite atual de 10240 MB, maior que o calculado (6656 MB); o Prumo da Locadora nunca reduz o limite de um agente que ja existe' "$TMP/rec.txt"
 afirma "e o memory.high parte do limite mantido (75% de 10240 MB)" grep -q -- "memory.high=$((10240 * 1048576 * 75 / 100))" <<<"$(create_de ad1)"
 echo "$(mb_bytes 3072) 100000 100000 4096" >"$STUB_ESTADO/lim-dgclaw-ad1"
 echo imagem-nova-n2 >"$STUB_ESTADO/imagem-id"
@@ -792,7 +792,7 @@ nao_zero=$?
 nega "a primeira chamada termina com codigo diferente de zero" test "$nao_zero" -eq 0
 # shellcheck disable=SC2016 # as crases fazem parte do texto procurado
 afirma "e diz FALHA e qual limite" grep -q 'FALHA: o limite de CPUs do container dgclaw-a4 sumiu' "$TMP/rep.txt"
-afirma "diz que nao tentou restaurar nem parou o container" grep -q 'O DG Claw NAO tentou restaurar o valor de antes e NAO parou o container' "$TMP/rep.txt"
+afirma "diz que nao tentou restaurar nem parou o container" grep -q 'O Prumo da Locadora NAO tentou restaurar o valor de antes e NAO parou o container' "$TMP/rep.txt"
 # shellcheck disable=SC2016 # as crases fazem parte do texto procurado
 afirma "manda recriar o agente com --forcar" grep -q 'recrie o agente: `dgclaw agente recriar a4 --forcar`' "$TMP/rep.txt"
 # shellcheck disable=SC2016
@@ -802,7 +802,7 @@ afirma "e manda conferir o teto com reparar" grep -q 'Depois confira o teto com 
 # shellcheck disable=SC2016
 afirma "e diz que repetir o reparo nao devolve o limite" grep -q 'dgclaw agente reparar a4` de novo nao devolve o limite' "$TMP/rep.txt"
 nega "o container nao foi parado" grep -q '^podman stop' "$STUB_LOG"
-nega "e o DG Claw nao tentou restaurar (so o update do alvo)" grep -q '^podman update --cpu-period' "$STUB_LOG"
+nega "e o Prumo da Locadora nao tentou restaurar (so o update do alvo)" grep -q '^podman update --cpu-period' "$STUB_LOG"
 rm -f "$STUB_ESTADO/update-cpu-vira-max"
 : >"$STUB_LOG"; dgclaw agente reparar a4 >"$TMP/rep.txt" 2>&1
 igual "a segunda chamada termina com 0" "0" "$?"
@@ -996,7 +996,7 @@ for caso in mem cpu pids; do
     : >"$STUB_LOG"; dgclaw agente reparar ta >"$TMP/rep.txt" 2>&1
     igual "$caso: o codigo de saida e 1" "1" "$?"
     afirma "$caso: FALHA diz o antes e o relido" grep -q "FALHA: $cab" "$TMP/rep.txt"
-    afirma "$caso: diz que nao tentou restaurar nem parou o container" grep -q 'O DG Claw NAO tentou restaurar o valor de antes e NAO parou o container' "$TMP/rep.txt"
+    afirma "$caso: diz que nao tentou restaurar nem parou o container" grep -q 'O Prumo da Locadora NAO tentou restaurar o valor de antes e NAO parou o container' "$TMP/rep.txt"
     # shellcheck disable=SC2016 # as crases fazem parte do texto procurado
     afirma "$caso: manda recriar com --forcar e conferir com reparar" grep -q 'recriar ta --forcar`.*Depois confira o teto com `dgclaw agente reparar ta`' "$TMP/rep.txt"
     nega "$caso: nao aparece como subiu" grep -q "subiram em dgclaw-ta:.*$nome_r" "$TMP/rep.txt"

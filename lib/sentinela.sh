@@ -6,13 +6,13 @@
 # para o Python pela entrada padrao: nada de segredo em argumento de comando.
 # shellcheck disable=SC2154,SC2034
 #
-#   dgclaw sentinela estado [--json]            o que a sentinela ve agora
-#   dgclaw sentinela rodar                      uma rodada agora
-#   dgclaw sentinela levantar [--json]          as 20 maiores pastas (nao apaga nada)
-#   dgclaw sentinela faxinar [--executar] [--json]
-#   dgclaw sentinela reserva estado|liberar|recriar
-#   dgclaw sentinela testar-avisos [--json]
-#   dgclaw sentinela configurar [--perguntar]   pergunta no terminal (segredo sem eco) ou le CHAVE=valor da entrada padrao
+#   prumo sentinela estado [--json]            o que a sentinela ve agora
+#   prumo sentinela rodar                      uma rodada agora
+#   prumo sentinela levantar [--json]          as 20 maiores pastas (nao apaga nada)
+#   prumo sentinela faxinar [--executar] [--json]
+#   prumo sentinela reserva estado|liberar|recriar
+#   prumo sentinela testar-avisos [--json]
+#   prumo sentinela configurar [--perguntar]   pergunta no terminal (segredo sem eco) ou le CHAVE=valor da entrada padrao
 
 SENTINELA_PY="$APP_DIR/seguranca/sentinela/sentinela.py"
 
@@ -342,6 +342,6 @@ sentinela_main() {
     case "$sub" in
         ""|ajuda|--ajuda) sentinela_py ajuda ;;
         estado|rodar|levantar|faxinar|reserva|testar-avisos|configurar) sentinela_py "$sub" "$@" ;;
-        *) falha "o subcomando '$sub' de 'dgclaw sentinela' nao existe." "veja os subcomandos com: dgclaw sentinela ajuda" ;;
+        *) falha "o subcomando '$sub' de 'prumo sentinela' nao existe." "veja os subcomandos com: prumo sentinela ajuda" ;;
     esac
 }

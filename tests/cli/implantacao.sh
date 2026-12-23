@@ -56,7 +56,7 @@ echo "implantacao: tudo certo, um agente Claude e um Codex"
 limpar_estado
 verificar
 igual "sai com 0" "0" "$?"
-afirma "versao e commit" grep -q "OK     \[versao\] DG Claw 1.2.3, commit 0000000" "$TMP/v.txt"
+afirma "versao e commit" grep -q "OK     \[versao\] Prumo da Locadora 1.2.3, commit 0000000" "$TMP/v.txt"
 afirma "atualizacao em dia" grep -q "OK     \[atualizacao\] em dia" "$TMP/v.txt"
 afirma "seguranca OK" grep -q "OK     \[seguranca\] sem falha critica" "$TMP/v.txt"
 afirma "servico web" grep -q "OK     \[servico-web\]" "$TMP/v.txt"

@@ -90,7 +90,7 @@ done
 printf '\n4. Agentes\n'
 AGENTES_JSON="$R/etc/dgclaw/agentes.json"
 if [ ! -s "$AGENTES_JSON" ]; then
-    inconclusivo 4 "nao achei ou nao consegui ler $AGENTES_JSON." "rode o smoke no servidor do DG Claw, como root, e confira com: dgclaw agente listar"
+    inconclusivo 4 "nao achei ou nao consegui ler $AGENTES_JSON." "rode o smoke no servidor do Prumo da Locadora, como root, e confira com: dgclaw agente listar"
 else
     # O painel (web/lib/registro.js) descarta item que nao e objeto, sem runner, sem agente_id, com slug invalido ou
     # repetido. A comparacao vem antes da leitura dos campos, e os agentes validos sao conferidos mesmo assim.

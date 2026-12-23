@@ -63,7 +63,7 @@ roda
 igual "parado por voce: sai com 0 (nao e erro)" "0" "$rc"
 nega "parado por voce: nenhum start da ana" liga_no_log ana
 afirma "parado por voce: o beto, autorizado, voltou" liga_no_log beto
-afirma "parado por voce: diz que esta sem autorizacao e como ligar" grep -q 'agente ana: sem autorizacao de ligar no boot.*sudo dgclaw agente iniciar ana' "$TMP/o.txt"
+afirma "parado por voce: diz que esta sem autorizacao e como ligar" grep -q 'agente ana: sem autorizacao de ligar no boot.*sudo prumo agente iniciar ana' "$TMP/o.txt"
 afirma "parado por voce: o resumo conta 1 sem autorizacao" grep -q '1 sem autorizacao' "$TMP/o.txt"
 dgclaw agente iniciar ana >/dev/null 2>&1
 afirma "iniciar autorizou de novo" test -f "$AUT/ana"
@@ -84,7 +84,7 @@ igual "marca da execucao atual: sai com 0 (e parada do dono)" "0" "$rc"
 nega "marca da execucao atual: nao liga" liga_no_log ana
 nega "marca da execucao atual: a autorizacao saiu" test -e "$AUT/ana"
 afirma "marca da execucao atual: o marcador continua" test -f "$MARC/ana"
-afirma "marca da execucao atual: diz como ligar" grep -q 'sudo dgclaw agente iniciar ana' "$TMP/o.txt"
+afirma "marca da execucao atual: diz como ligar" grep -q 'sudo prumo agente iniciar ana' "$TMP/o.txt"
 prepara ana
 mkdir -p "$MARC"; : >"$MARC/ana"
 roda
@@ -181,7 +181,7 @@ roda
 nega "bloqueado: sai com codigo diferente de 0" test "$rc" -eq 0
 nega "bloqueado: nenhum start da ana" liga_no_log ana
 nega "bloqueado: a autorizacao saiu" test -e "$AUT/ana"
-afirma "bloqueado: diz o que houve e o que fazer" grep -q 'agente ana: ficou desligado porque o teste de isolamento falhou (.*) e isso nao foi resolvido. .*sudo dgclaw agente iniciar ana' "$TMP/o.txt"
+afirma "bloqueado: diz o que houve e o que fazer" grep -q 'agente ana: ficou desligado porque o teste de isolamento falhou (.*) e isso nao foi resolvido. .*sudo prumo agente iniciar ana' "$TMP/o.txt"
 echo running >"$STUB_ESTADO/c-dgclaw-ana"
 roda
 nega "bloqueado e ligado: conta como problema" test "$rc" -eq 0
@@ -222,7 +222,7 @@ prepara ana; prepara beto
 rm -f "$STUB_ESTADO/c-dgclaw-ana"
 roda
 nega "container inexistente: sai com codigo diferente de 0" test "$rc" -eq 0
-afirma "container inexistente: diz para recriar" grep -q 'dgclaw agente recriar ana' "$TMP/o.txt"
+afirma "container inexistente: diz para recriar" grep -q 'prumo agente recriar ana' "$TMP/o.txt"
 afirma "container inexistente: o outro agente foi ligado mesmo assim" liga_no_log beto
 echo exited >"$STUB_ESTADO/c-dgclaw-ana"
 
@@ -240,7 +240,7 @@ nega "ensaio: nao marca o boot como terminado" test -e "$FEITO"
 echo "argumento extra"
 nega "argumento extra e recusado" dgclaw agente ligar-parados ana
 dgclaw agente ligar-parados ana >"$TMP/o.txt" 2>&1
-afirma "argumento extra: mostra o uso" grep -q 'use: dgclaw agente ligar-parados' "$TMP/o.txt"
+afirma "argumento extra: mostra o uso" grep -q 'use: prumo agente ligar-parados' "$TMP/o.txt"
 
 echo "corrida com o parar: trava do agente ocupada"
 prepara ana; prepara beto
@@ -271,7 +271,7 @@ rm -f "$FEITO"
 roda
 nega "restauracao pendente: sai com codigo diferente de 0" test "$rc" -eq 0
 nega "restauracao pendente: nenhum start" grep -q '^podman start' "$STUB_LOG"
-afirma "restauracao pendente: manda terminar a restauracao" grep -q 'sudo dgclaw restaurar <pasta do backup>' "$TMP/o.txt"
+afirma "restauracao pendente: manda terminar a restauracao" grep -q 'sudo prumo restaurar <pasta do backup>' "$TMP/o.txt"
 nega "restauracao pendente: nao marca o boot como terminado" test -e "$FEITO"
 afirma "restauracao pendente: a autorizacao continua (a recusa e global)" test -f "$AUT/beto"
 rm -f "$DGCLAW_RAIZ/var/backups/dgclaw/.restauracao-pendente-abc"
@@ -281,7 +281,7 @@ mkdir -p "$LIB/emergencia"; : >"$LIB/emergencia/cortado"
 roda
 nega "corte marcado: sai com codigo diferente de 0" test "$rc" -eq 0
 nega "corte marcado: nenhum start" grep -q '^podman start' "$STUB_LOG"
-afirma "corte marcado: diz o que fazer" grep -q 'sudo dgclaw agente ligar-parados' "$TMP/o.txt"
+afirma "corte marcado: diz o que fazer" grep -q 'sudo prumo agente ligar-parados' "$TMP/o.txt"
 rm -f "$LIB/emergencia/cortado"
 printf 'ESTADO_DIR=/var/lib/dgclaw/outro\n' >"$ETC/emergencia.conf"
 mkdir -p "$LIB/outro"; : >"$LIB/outro/cortado"

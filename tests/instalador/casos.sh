@@ -1618,7 +1618,7 @@ caso_caddy_encode_preserva_modo_copia_ao_lado_e_quebras_finais() {
     mkdir -p "$RAIZ/etc/caddy" "$TMP/estado"
     echo caddy >"$TMP/estado/ativos"
     local cf="$RAIZ/etc/caddy/Caddyfile"
-    printf '# DG Claw: gerado pelo install.sh.\n%s {\n\theader X-Minha-Linha "do dono"\n\treverse_proxy 127.0.0.1:8300\n}\n\n\n' "$DOM_CADDY" >"$cf"
+    printf '# Prumo da Locadora: gerado pelo install.sh.\n%s {\n\theader X-Minha-Linha "do dono"\n\treverse_proxy 127.0.0.1:8300\n}\n\n\n' "$DOM_CADDY" >"$cf"
     chmod 640 "$cf"
     cp -p "$cf" "$TMP/caddy-antes"
     afirma "a atualizacao termina com sucesso" instalacao_basica
@@ -1741,7 +1741,7 @@ caso_caddy_encode_recusa_formas_que_o_instalador_nao_interpreta() {
 caso_caddy_arquivo_personalizado_complexo_e_preservado() {
     novo_cenario
     mkdir -p "$RAIZ/etc/caddy"
-    printf '# DG Claw: gerado pelo install.sh. Rodar o instalador de novo reescreve este arquivo.\n%s {\n\thandle /api/* {\n\t\treverse_proxy 127.0.0.1:8300\n\t}\n\theader X-Minha-Linha "do dono"\n}\n' "$DOM_CADDY" >"$RAIZ/etc/caddy/Caddyfile"
+    printf '# Prumo da Locadora: gerado pelo install.sh. Rodar o instalador de novo reescreve este arquivo.\n%s {\n\thandle /api/* {\n\t\treverse_proxy 127.0.0.1:8300\n\t}\n\theader X-Minha-Linha "do dono"\n}\n' "$DOM_CADDY" >"$RAIZ/etc/caddy/Caddyfile"
     cp "$RAIZ/etc/caddy/Caddyfile" "$TMP/caddy-antes"
     afirma "a atualizacao termina com sucesso" instalacao_basica
     afirma "arquivo personalizado intacto" cmp "$TMP/caddy-antes" "$RAIZ/etc/caddy/Caddyfile"

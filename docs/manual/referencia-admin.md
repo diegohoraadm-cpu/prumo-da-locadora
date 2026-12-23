@@ -139,14 +139,14 @@ mudar nada. Quem: Root. Detalhe geral em [ATUALIZAR.md](../ATUALIZAR.md) e no `p
 
 | Comando | Para que serve | Detalhe |
 | --- | --- | --- |
-| `dgclaw sentinela ajuda` | Mostra a ajuda da sentinela | [SENTINELA.md](../SENTINELA.md) |
-| `dgclaw sentinela estado` | O que a sentinela vê agora: disco, memória, agentes, serviços, reserva e canais de aviso (`--json`) | [SENTINELA.md](../SENTINELA.md) |
-| `dgclaw sentinela rodar` | Faz uma rodada agora (o timer faz isso a cada minuto) | [SENTINELA.md](../SENTINELA.md) |
-| `dgclaw sentinela levantar` | Lista as 20 maiores pastas e diz quais a faxina cobre. Não apaga nada (`--json`) | [SENTINELA.md](../SENTINELA.md) |
-| `dgclaw sentinela faxinar` | Sem `--executar` só simula; com `--executar` roda o catálogo fechado de limpeza (`--json`) | [SENTINELA.md](../SENTINELA.md) |
-| `dgclaw sentinela reserva` | Mostra (`estado`), libera (`liberar`) ou recria (`recriar`) a reserva de disco | [SENTINELA.md](../SENTINELA.md) |
-| `dgclaw sentinela testar-avisos` | Manda um aviso de teste em cada canal configurado e diz qual chegou (`--json`) | [SENTINELA.md](../SENTINELA.md) |
-| `dgclaw sentinela configurar` | Com `--perguntar`, pergunta cada ajuste no terminal (token e senhas sem eco); sem ele, lê `CHAVE=valor` da entrada padrão. Segredo nunca vai em argumento | [SENTINELA.md](../SENTINELA.md) |
+| `prumo sentinela ajuda` | Mostra a ajuda da sentinela | [SENTINELA.md](../SENTINELA.md) |
+| `prumo sentinela estado` | O que a sentinela vê agora: disco, memória, agentes, serviços, reserva e canais de aviso (`--json`) | [SENTINELA.md](../SENTINELA.md) |
+| `prumo sentinela rodar` | Faz uma rodada agora (o timer faz isso a cada minuto) | [SENTINELA.md](../SENTINELA.md) |
+| `prumo sentinela levantar` | Lista as 20 maiores pastas e diz quais a faxina cobre. Não apaga nada (`--json`) | [SENTINELA.md](../SENTINELA.md) |
+| `prumo sentinela faxinar` | Sem `--executar` só simula; com `--executar` roda o catálogo fechado de limpeza (`--json`) | [SENTINELA.md](../SENTINELA.md) |
+| `prumo sentinela reserva` | Mostra (`estado`), libera (`liberar`) ou recria (`recriar`) a reserva de disco | [SENTINELA.md](../SENTINELA.md) |
+| `prumo sentinela testar-avisos` | Manda um aviso de teste em cada canal configurado e diz qual chegou (`--json`) | [SENTINELA.md](../SENTINELA.md) |
+| `prumo sentinela configurar` | Com `--perguntar`, pergunta cada ajuste no terminal (token e senhas sem eco); sem ele, lê `CHAVE=valor` da entrada padrão. Segredo nunca vai em argumento | [SENTINELA.md](../SENTINELA.md) |
 
 ### Relatório noturno de uso
 

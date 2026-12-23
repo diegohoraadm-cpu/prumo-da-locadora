@@ -3346,7 +3346,7 @@ def texto_recado(novos, parcial, rodada, total=None):
             '<plataforma recado="ronda-de-seguranca">Aviso da plataforma, não do dono. '
             + contagem
             + (f" ({', '.join(marcas)})" if marcas else "")
-            + f". Rode `prumo seguranca resumo {rodada}`."
+            + f". Rode `dgclaw seguranca resumo {rodada}`."
             + fim_do_recado("ronda-de-seguranca"))
         if len(texto) <= LIMITE_RECADO:
             break

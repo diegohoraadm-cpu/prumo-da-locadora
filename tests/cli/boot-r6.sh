@@ -25,7 +25,7 @@ touch "$STUB_ESTADO/nft-tabela"
 dgclaw agente autorizar-ligados >"$TMP/o.txt" 2>&1; rc=$?
 igual "sai com 0" "0" "$rc"
 nega "tabela carregada: nao autoriza ninguem" test -e "$AUT/ana"
-afirma "explica o corte e o que fazer" grep -q 'sudo dgclaw agente autorizar-ligados' "$TMP/o.txt"
+afirma "explica o corte e o que fazer" grep -q 'sudo prumo agente autorizar-ligados' "$TMP/o.txt"
 rm -f "$STUB_ESTADO/nft-tabela"; touch "$STUB_ESTADO/nft-erro"
 dgclaw agente autorizar-ligados >"$TMP/o.txt" 2>&1
 nega "erro ao consultar a tabela: nao autoriza ninguem" test -e "$AUT/ana"

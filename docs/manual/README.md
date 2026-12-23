@@ -99,7 +99,7 @@ Os caminhos de teste são relativos à raiz do repositório.
 | Recurso | Estado | Onde pedir | Como foi verificado | Página |
 | --- | --- | --- | --- | --- |
 | Ronda de segurança | Pronto | `/seguranca` | teste: `tests/ronda/rodar.sh`, `web/test/ronda-painel.test.js` | [seguranca.md](seguranca.md) |
-| Sentinela do servidor | Pronto | `/seguranca` (cartão Saúde do servidor), `dgclaw sentinela` | teste: `tests/sentinela/rodar.sh`, `web/test/sentinela.test.js` | [seguranca.md](seguranca.md) |
+| Sentinela do servidor | Pronto | `/seguranca` (cartão Saúde do servidor), `prumo sentinela` | teste: `tests/sentinela/rodar.sh`, `web/test/sentinela.test.js` | [seguranca.md](seguranca.md) |
 | Boletins de segurança | Pronto | `/seguranca` | teste: `tests/boletins/rodar.sh`, `web/test/seguranca.test.js` | [seguranca.md](seguranca.md) |
 | Botão de emergência | Pronto | `/seguranca`, `prumo emergencia` | teste: `tests/emergencia/rodar.sh` | [seguranca.md](seguranca.md) |
 | Saúde do agente e modo de segurança | Parcial (só Claude) | Selo do agente, `aba:socorro` | teste: `scripts/_lib/test_saude_sessao.py`, `scripts/_lib/test_reinicio.py`, `scripts/_lib/test_quarentena.py`, `panel/test-saude.mjs` | [seguranca.md](seguranca.md) |

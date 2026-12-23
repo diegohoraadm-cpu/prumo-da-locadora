@@ -98,7 +98,7 @@ _imp_versao() {
     [[ "$IMP_VERSAO" =~ ^[0-9A-Za-z._+-]+$ ]] || IMP_VERSAO=""
     [[ "$IMP_COMMIT" =~ ^[0-9a-f]{40}$ ]] || IMP_COMMIT=""
     if [ -n "$IMP_VERSAO" ]; then
-        _imp_item ok versao "" "DG Claw $IMP_VERSAO${IMP_COMMIT:+, commit ${IMP_COMMIT:0:7}}" ""
+        _imp_item ok versao "" "Prumo da Locadora $IMP_VERSAO${IMP_COMMIT:+, commit ${IMP_COMMIT:0:7}}" ""
     else
         _imp_item inconclusivo versao "" "nao consegui ler a versao em $DG_APP/VERSION (arquivo ausente, ilegivel ou fora do formato)." "confira a instalacao com: sudo dgclaw status"
     fi
@@ -461,7 +461,7 @@ _imp_agentes() {
     local so_agente="$1" sem_prova="$2" linhas slug prov c rodando achou=0 motor
     _imp_titulo "4. Agentes"
     if [ ! -s "$DG_AGENTES_JSON" ]; then
-        _imp_item inconclusivo agentes "" "nao achei ou nao consegui ler $DG_AGENTES_JSON." "rode no servidor do DG Claw, como root, e confira com: dgclaw agente listar"
+        _imp_item inconclusivo agentes "" "nao achei ou nao consegui ler $DG_AGENTES_JSON." "rode no servidor do Prumo da Locadora, como root, e confira com: dgclaw agente listar"
         return 0
     fi
     if ! linhas="$(agentes_ler | jq -r '.agentes[] | objects | ((.tipo | strings | gsub("^\\s+|\\s+$"; "")) // "") as $tp | (if $tp != "" then $tp elif .slug == "admin" then "admin" else "agente" end) as $t | select($t != "admin") | [(.slug | if type == "string" and test("\\A[a-z0-9][a-z0-9-]{0,31}\\z") then . else "-" end), ((.provedor // "") | tostring)] | @tsv' 2>/dev/null)"; then

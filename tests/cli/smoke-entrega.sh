@@ -30,8 +30,8 @@ echo "smoke-entrega: tudo certo"
 limpar_estado
 smoke
 igual "sai com 0" "0" "$?"
-afirma "versao OK" grep -q 'OK     \[1\] DG Claw 1.2.3' "$TMP/s.txt"
-afirma "painel OK na porta padrao" grep -q 'OK     \[2\] o painel do DG Claw respondeu na porta 8300' "$TMP/s.txt"
+afirma "versao OK" grep -q 'OK     \[1\] Prumo da Locadora 1.2.3' "$TMP/s.txt"
+afirma "painel OK na porta padrao" grep -q 'OK     \[2\] o painel do Prumo da Locadora respondeu na porta 8300' "$TMP/s.txt"
 afirma "curl na porta padrao" grep -q 'curl .*http://127.0.0.1:8300/' "$STUB_LOG"
 afirma "servico web OK" grep -q 'OK     \[3\] dgclaw-web ativo' "$TMP/s.txt"
 afirma "servico admin OK" grep -q 'OK     \[3\] dgclaw-admin ativo' "$TMP/s.txt"
@@ -61,7 +61,7 @@ limpar_estado
 echo 7 >"$STUB_ESTADO/curl-rc"; : >"$STUB_ESTADO/saude"
 smoke
 igual "painel sem conexao: sai com 1" "1" "$?"
-afirma "painel sem conexao: FALHA" grep -q 'FALHA  \[2\] o painel do DG Claw nao respondeu' "$TMP/s.txt"
+afirma "painel sem conexao: FALHA" grep -q 'FALHA  \[2\] o painel do Prumo da Locadora nao respondeu' "$TMP/s.txt"
 limpar_estado
 printf 'DGCLAW_PORTA_PAINEL=9123\n' >"$ETC/dgclaw.env"
 smoke
@@ -69,7 +69,7 @@ afirma "a porta do dgclaw.env vai no curl" grep -q 'curl .*http://127.0.0.1:9123
 limpar_estado
 printf '<html>302 Found</html>' >"$STUB_ESTADO/saude"
 smoke
-afirma "outro servico na porta: FALHA" grep -q 'FALHA  \[2\] o painel do DG Claw nao respondeu' "$TMP/s.txt"
+afirma "outro servico na porta: FALHA" grep -q 'FALHA  \[2\] o painel do Prumo da Locadora nao respondeu' "$TMP/s.txt"
 
 echo "smoke-entrega: servico inativo"
 limpar_estado
@@ -134,7 +134,7 @@ limpar_estado
 echo 28 >"$STUB_ESTADO/curl-rc"
 smoke
 igual "200 com curl saindo com 28: sai com 1" "1" "$?"
-afirma "200 com curl 28: FALHA do painel" grep -q 'FALHA  \[2\] o painel do DG Claw nao respondeu na porta 8300 (/api/saude sem a resposta esperada; curl saiu com 28)' "$TMP/s.txt"
+afirma "200 com curl 28: FALHA do painel" grep -q 'FALHA  \[2\] o painel do Prumo da Locadora nao respondeu na porta 8300 (/api/saude sem a resposta esperada; curl saiu com 28)' "$TMP/s.txt"
 limpar_estado
 echo '{"versao":1,"agentes":[{"slug":"admin"},{"slug":"bia"},{"slug":"ana","tipo":"agente"}]}' >"$ETC/agentes.json"
 smoke
@@ -186,7 +186,7 @@ nega "login trancado: nao imprime OK do painel" grep -q 'OK     \[2\]' "$TMP/s.t
 limpar_estado
 echo 22 >"$STUB_ESTADO/curl-rc"
 smoke
-afirma "HTTP de erro com corpo valido: FALHA do painel" grep -q 'FALHA  \[2\] o painel do DG Claw nao respondeu na porta 8300 (/api/saude sem a resposta esperada; curl saiu com 22)' "$TMP/s.txt"
+afirma "HTTP de erro com corpo valido: FALHA do painel" grep -q 'FALHA  \[2\] o painel do Prumo da Locadora nao respondeu na porta 8300 (/api/saude sem a resposta esperada; curl saiu com 22)' "$TMP/s.txt"
 afirma "curl com --fail" grep -q "curl .*--fail" "$STUB_LOG"
 
 limpar_estado

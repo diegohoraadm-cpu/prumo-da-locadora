@@ -90,18 +90,18 @@ quem digita o token é você, no terminal do servidor. Em resumo:
 2. Abra uma conversa com o bot novo e mande qualquer mensagem (um "oi"). Sem isso o bot não pode escrever para você.
 3. Descubra o seu **id de chat**: mande uma mensagem para o **@userinfobot** e ele responde com o seu id (um número).
    Para avisar também outras pessoas de confiança, junte os ids delas separados por vírgula.
-4. Cadastre as duas coisas na sentinela, no terminal do servidor: rode `sudo dgclaw sentinela configurar --perguntar`. Ele
+4. Cadastre as duas coisas na sentinela, no terminal do servidor: rode `sudo prumo sentinela configurar --perguntar`. Ele
    pergunta cada campo e não mostra o que você digita no token, que por isso não fica no histórico do servidor.
 
    **Não cole o token na conversa com o Admin nem em comandos.** O Admin nunca pede token, senha ou endereço do pulso.
-5. Teste: `sudo dgclaw sentinela testar-avisos`, ou o botão **Testar avisos** do cartão Saúde do servidor (tela Segurança). Deve chegar
+5. Teste: `sudo prumo sentinela testar-avisos`, ou o botão **Testar avisos** do cartão Saúde do servidor (tela Segurança). Deve chegar
    uma mensagem de teste no seu Telegram. O teste do pulso externo só é feito quando o servidor está bem e a sentinela rodou há
    menos de 3 minutos; senão ele diz que não testou, para não apagar um alarme de verdade no monitor externo.
 
 ### Ligar os avisos por e-mail (opcional)
 
 Separe os dados do seu servidor de e-mail (endereço do servidor SMTP, porta, usuário e senha; no Gmail, uma "senha de app")
-e rode `sudo dgclaw sentinela configurar --perguntar` no terminal do servidor. A senha nunca vai para a conversa nem para um comando.
+e rode `sudo prumo sentinela configurar --perguntar` no terminal do servidor. A senha nunca vai para a conversa nem para um comando.
 
 ## O pulso externo: quem avisa quando o servidor inteiro cai
 
@@ -117,7 +117,7 @@ O serviço gratuito mais simples é o **healthchecks.io**:
 4. Na aba **Integrations**, ligue o Telegram (ou o e-mail) para receber o alerta quando o pulso falhar. O próprio site
    explica a conexão, é só seguir os botões.
 5. Na página do check aparece uma **URL de ping**, parecida com `https://hc-ping.com/xxxxxxxx-xxxx-...`. Copie.
-6. Responda com essa URL quando o `sudo dgclaw sentinela configurar --perguntar` perguntar pelo pulso. A URL é um segredo: quem a conhece pode mandar pulsos falsos.
+6. Responda com essa URL quando o `sudo prumo sentinela configurar --perguntar` perguntar pelo pulso. A URL é um segredo: quem a conhece pode mandar pulsos falsos.
 
 7. Em um ou dois minutos o check fica verde no healthchecks.io. Daí em diante, se o pulso sumir por mais de uns 5
    minutos, você recebe o alerta. Quando o servidor tem um problema grave mas continua ligado, a sentinela avisa o
@@ -136,27 +136,27 @@ Ele avisa se o painel ou o Caddy cair, mesmo que o servidor continue ligado.
 
 | Comando | O que faz |
 | --- | --- |
-| `sudo dgclaw sentinela estado` | Mostra o que a sentinela vê agora |
-| `sudo dgclaw sentinela levantar` | Lista as 20 maiores pastas e diz quais a faxina cobre. Não apaga nada |
-| `sudo dgclaw sentinela faxinar` | Simula a faxina e mostra quanto cada item liberaria |
-| `sudo dgclaw sentinela faxinar --executar` | Roda a faxina de verdade |
-| `sudo dgclaw sentinela reserva estado` | Mostra a reserva de disco (também há `liberar` e `recriar`) |
-| `sudo dgclaw sentinela testar-avisos` | Manda um aviso de teste em cada canal configurado |
-| `sudo dgclaw sentinela rodar` | Faz uma rodada agora |
-| `sudo dgclaw sentinela configurar --perguntar` | Pergunta cada ajuste no terminal (token e senhas sem aparecer) e grava |
+| `sudo prumo sentinela estado` | Mostra o que a sentinela vê agora |
+| `sudo prumo sentinela levantar` | Lista as 20 maiores pastas e diz quais a faxina cobre. Não apaga nada |
+| `sudo prumo sentinela faxinar` | Simula a faxina e mostra quanto cada item liberaria |
+| `sudo prumo sentinela faxinar --executar` | Roda a faxina de verdade |
+| `sudo prumo sentinela reserva estado` | Mostra a reserva de disco (também há `liberar` e `recriar`) |
+| `sudo prumo sentinela testar-avisos` | Manda um aviso de teste em cada canal configurado |
+| `sudo prumo sentinela rodar` | Faz uma rodada agora |
+| `sudo prumo sentinela configurar --perguntar` | Pergunta cada ajuste no terminal (token e senhas sem aparecer) e grava |
 
 ## Quando o disco enche de coisa que a faxina não cobre
 
 Se o disco continua cheio depois da faxina, a sentinela diz quais são as maiores pastas, inclusive `/tmp`, `/var/tmp` e
 `/var/log`, que ela só mede e nunca apaga sozinha. A **faxina guiada** é uma
-conversa com o Admin: ele roda `sudo dgclaw sentinela levantar`, mostra a lista para você e explica o que cada pasta é.
+conversa com o Admin: ele roda `sudo prumo sentinela levantar`, mostra a lista para você e explica o que cada pasta é.
 **Só apaga com o seu ok, pasta por pasta.** Código, bancos de dados, conversas, memória e o `.env` ficam sempre de fora.
 Se a solução for mais espaço, o caminho é aumentar o disco no provedor da VPS.
 
 ## Ajustes
 
 Os padrões servem para a maioria. O arquivo é `/etc/dgclaw/sentinela.conf` (formato `CHAVE=valor`) e a atualização do DG
-Claw nunca o reescreve. Para mudar, use `sudo dgclaw sentinela configurar --perguntar`, que troca só as linhas que você mandou e mantém
+Claw nunca o reescreve. Para mudar, use `sudo prumo sentinela configurar --perguntar`, que troca só as linhas que você mandou e mantém
 as outras.
 
 | Chave | Padrão | O que é |
@@ -178,9 +178,9 @@ comandos.
 
 ## Se algo não funcionar
 
-- **O cartão diz que a sentinela ainda não rodou:** rode `sudo dgclaw sentinela rodar` e confira
+- **O cartão diz que a sentinela ainda não rodou:** rode `sudo prumo sentinela rodar` e confira
   `systemctl status dgclaw-sentinela.timer`.
-- **Não chegou nada no Telegram:** `sudo dgclaw sentinela testar-avisos` mostra qual canal falhou e por quê. O erro mais
+- **Não chegou nada no Telegram:** `sudo prumo sentinela testar-avisos` mostra qual canal falhou e por quê. O erro mais
   comum é esquecer de mandar uma primeira mensagem ao bot.
 - **O aviso diz "não consegui gravar o estado: disco cheio":** o disco está tão cheio que nem o estado da sentinela cabe.
   Libere espaço agora (veja "Quando o disco enche de coisa que a faxina não cobre").

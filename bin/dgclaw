@@ -3146,7 +3146,7 @@ _boot_recusa_global() {
     BOOT_RECUSA_MSG=""; BOOT_RECUSA_FIX=""
     if [ -e "$ind" ] || [ -L "$ind" ]; then
         BOOT_RECUSA_MSG="o corte de emergencia esta marcado ($ind, gravado pelo corte antes de efetivar); nenhum agente foi ligado. Depois de um reinicio o corte de rede some e o servidor fica exposto: religar agentes agora desfaria a decisao de cortar."
-        BOOT_RECUSA_FIX="resolva o corte (sudo dgclaw emergencia preparar e depois cortar de novo ou religar; veja docs/EMERGENCIA.md) e entao rode: sudo dgclaw agente ligar-parados. Enquanto o corte estiver marcado isso se repete a cada reinicio."
+        BOOT_RECUSA_FIX="resolva o corte (sudo dgclaw emergencia preparar e depois cortar de novo ou religar; veja docs/BOTAO-DE-EMERGENCIA.md) e entao rode: sudo dgclaw agente ligar-parados. Enquanto o corte estiver marcado isso se repete a cada reinicio."
         return 0
     fi
     if ! corte_dirs="$(_emergencia_estado_dirs)"; then
@@ -3158,7 +3158,7 @@ _boot_recusa_global() {
         [ -n "$d" ] || continue
         if [ -e "$d/cortado" ] || [ -L "$d/cortado" ]; then
             BOOT_RECUSA_MSG="o corte de emergencia esta marcado ($d/cortado); nenhum agente foi ligado. Depois de um reinicio o corte de rede some e o servidor fica exposto: religar agentes agora desfaria a decisao de cortar."
-            BOOT_RECUSA_FIX="resolva o corte (sudo dgclaw emergencia preparar e depois cortar de novo ou religar; veja docs/EMERGENCIA.md) e entao rode: sudo dgclaw agente ligar-parados. Enquanto o corte estiver marcado isso se repete a cada reinicio."
+            BOOT_RECUSA_FIX="resolva o corte (sudo dgclaw emergencia preparar e depois cortar de novo ou religar; veja docs/BOTAO-DE-EMERGENCIA.md) e entao rode: sudo dgclaw agente ligar-parados. Enquanto o corte estiver marcado isso se repete a cada reinicio."
             return 0
         fi
     done <<<"$corte_dirs"
@@ -3487,7 +3487,7 @@ agente_autorizar_ligados() {
     local nft_rc=0
     _boot_tabela_emergencia || nft_rc=$?
     if [ "$nft_rc" -ne 1 ]; then
-        aviso "nao autorizei nenhum agente a ligar no boot: $BOOT_RECUSA_MSG O que fazer: resolva o corte de emergencia (veja docs/EMERGENCIA.md) e rode: sudo prumo agente autorizar-ligados"
+        aviso "nao autorizei nenhum agente a ligar no boot: $BOOT_RECUSA_MSG O que fazer: resolva o corte de emergencia (veja docs/BOTAO-DE-EMERGENCIA.md) e rode: sudo prumo agente autorizar-ligados"
         return 0
     fi
     _boot_listar_slugs autorizar-ligados

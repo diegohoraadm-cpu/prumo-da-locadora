@@ -373,10 +373,10 @@ limites_conferir_risco() {
         txt="$txt nao consegui ler a RAM total da maquina (MemTotal em /proc/meminfo), entao nao tenho como saber se ela aguenta mais um agente."
     elif [ "$d" -lt "$LIMITE_MEM_PISO_MB" ]; then
         risco=1
-        txt="$txt a VPS e pequena demais para mais de um agente: tem $LIM_RAM_MB MB de RAM, e depois da reserva de $LIM_RESERVA_MB MB para o sistema e o DG Claw sobram $d MB, menos que os $LIMITE_MEM_PISO_MB MB que um agente pode precisar."
+        txt="$txt a VPS e pequena demais para mais de um agente: tem $LIM_RAM_MB MB de RAM, e depois da reserva de $LIM_RESERVA_MB MB para o sistema e o Prumo da Locadora sobram $d MB, menos que os $LIMITE_MEM_PISO_MB MB que um agente pode precisar."
     elif [ "$p" -gt "$d" ]; then
         risco=1
-        txt="$txt os $n agentes usam hoje $uso MB (media de $m MB cada) e, com mais um, a previsao e de $p MB para $d MB disponiveis (RAM de $LIM_RAM_MB MB menos a reserva de $LIM_RESERVA_MB MB para o sistema e o DG Claw)."
+        txt="$txt os $n agentes usam hoje $uso MB (media de $m MB cada) e, com mais um, a previsao e de $p MB para $d MB disponiveis (RAM de $LIM_RAM_MB MB menos a reserva de $LIM_RESERVA_MB MB para o sistema e o Prumo da Locadora)."
         [ -z "$criados" ] || txt="$txt Os agentes $criados foram criados e ainda nao ligaram, entao entraram na conta com a media de $m MB cada."
     fi
     if [ -n "$naolidos" ]; then
@@ -405,7 +405,7 @@ limites_preparar_slice() {
         info "[ensaio] gravaria $arq com MemoryLow=${g}M e recarregaria o systemd"
         return 0
     fi
-    novo="$(printf '[Unit]\nDescription=DG Claw: agente principal (memoria protegida)\n\n[Slice]\nMemoryLow=%sM\n' "$g")"
+    novo="$(printf '[Unit]\nDescription=Prumo da Locadora: agente principal (memoria protegida)\n\n[Slice]\nMemoryLow=%sM\n' "$g")"
     [ ! -f "$arq" ] || atual="$(cat "$arq" 2>/dev/null || true)"
     if [ "$novo" != "$atual" ]; then
         if ! { mkdir -p "$DG_UNITS" && tmp="$(mktemp "$DG_UNITS/.$LIMITE_SLICE_PRINCIPAL.XXXXXX")" \
@@ -429,7 +429,7 @@ limites_relatar() {
     if [ "$LIM_SOBRESCRITA" = 1 ]; then
         det="agente $LIM_PAPEL: memoria definida por DGCLAW_CONTAINER_MEMORIA"
     elif [ "$LIM_RAM_MB" -gt 0 ]; then
-        det="agente $LIM_PAPEL: RAM de $LIM_RAM_MB MB menos a reserva de $LIM_RESERVA_MB MB para o sistema e o DG Claw; e um teto de protecao, nao uma fatia"
+        det="agente $LIM_PAPEL: RAM de $LIM_RAM_MB MB menos a reserva de $LIM_RESERVA_MB MB para o sistema e o Prumo da Locadora; e um teto de protecao, nao uma fatia"
     else
         det="agente $LIM_PAPEL: nao consegui ler a RAM da maquina, ficou o padrao de $LIMITE_MEM_PISO_MB MB"
     fi
@@ -757,7 +757,7 @@ limites_ajustar_existente() {
         rc=1
     done
     # shellcheck disable=SC2016 # as crases fazem parte do texto
-    local passos="O DG Claw NAO tentou restaurar o valor de antes e NAO parou o container. Rodar \`dgclaw agente reparar $1\` de novo nao devolve o limite (ele passaria a tratar o valor atual como escolha sua). Para o teto voltar, recrie o agente: \`dgclaw agente recriar $1 --forcar\` (com a imagem atual, sem o --forcar o recriar responde \"nada a recriar\"). O --forcar pula a conferencia de arquivos que so existem dentro do container, entao copie para a casa do agente antes o que precisar guardar. Depois confira o teto com \`dgclaw agente reparar $1\`. Veja com: podman inspect $c"
+    local passos="O Prumo da Locadora NAO tentou restaurar o valor de antes e NAO parou o container. Rodar \`dgclaw agente reparar $1\` de novo nao devolve o limite (ele passaria a tratar o valor atual como escolha sua). Para o teto voltar, recrie o agente: \`dgclaw agente recriar $1 --forcar\` (com a imagem atual, sem o --forcar o recriar responde \"nada a recriar\"). O --forcar pula a conferencia de arquivos que so existem dentro do container, entao copie para a casa do agente antes o que precisar guardar. Depois confira o teto com \`dgclaw agente reparar $1\`. Veja com: podman inspect $c"
     local txt
     for f in "${reduzidos[@]}"; do
         case "$f" in

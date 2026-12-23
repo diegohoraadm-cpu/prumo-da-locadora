@@ -19,7 +19,7 @@ const AVISO = [
   "✅ Como corrigir: atualizar o pacote pelo apt com o ok do dono",
   "🟢 JÁ TRATADAS NAS RONDAS ANTERIORES",
   "👨‍💻 Conte ao dono, em palavras simples, o que mudou e pergunte se ele quer aplicar agora ou agendar para a madrugada.",
-  "Rode `sudo prumo seguranca resumo` para ver os achados novos.</plataforma>",
+  "Rode `sudo dgclaw seguranca resumo` para ver os achados novos.</plataforma>",
 ].join("\n");
 
 test("aviso longo com emojis e painel de subagentes redesenhando: a colagem termina, o aviso chega uma vez e o pedido seguinte sai", async () => {

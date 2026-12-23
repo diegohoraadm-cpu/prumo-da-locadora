@@ -328,7 +328,7 @@ verificar_cliente() {
             type == "object" and (.ok | type == "boolean") and (.itens | type == "array") and (.itens | length > 0)
             and (.itens | all(type == "object" and (.id | type == "string") and (.estado | IN("ok", "aviso", "falha", "inconclusivo"))))
             and (.ok == (([.itens[] | select(.estado == "falha")] | length) == 0))' "$TMP/remoto.out" >/dev/null 2>&1; then
-        V_RESUMO="indisponivel: a resposta do DG Claw do cliente nao e uma verificacao completa em JSON (versao antiga sem o comando implantacao? resposta cortada no meio? atualize ou rode de novo)"
+        V_RESUMO="indisponivel: a resposta do Prumo da Locadora do cliente nao e uma verificacao completa em JSON (versao antiga sem o comando implantacao? resposta cortada no meio? atualize ou rode de novo)"
         return 1
     fi
     ok="$(jq -r '.ok' "$TMP/remoto.out" 2>/dev/null)"

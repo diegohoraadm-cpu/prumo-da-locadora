@@ -479,7 +479,7 @@ def pergunta_valores():
             novos[chave] = v
             break
         else:
-            raise ErroSentinela(f"o valor de {chave} foi recusado 3 vezes. Nada foi gravado.", "confira o formato e rode de novo: sudo dgclaw sentinela configurar --perguntar")
+            raise ErroSentinela(f"o valor de {chave} foi recusado 3 vezes. Nada foi gravado.", "confira o formato e rode de novo: sudo prumo sentinela configurar --perguntar")
     return novos
 
 
@@ -491,7 +491,7 @@ def le_pares_da_entrada():
             continue
         m = re.fullmatch(r"([A-Z][A-Z0-9_]*)=(.*)", s)
         if not m:
-            raise ErroSentinela(f"a linha {n} da entrada não é CHAVE=valor.", "mande uma linha por chave, ou use o modo que pergunta: sudo dgclaw sentinela configurar --perguntar")
+            raise ErroSentinela(f"a linha {n} da entrada não é CHAVE=valor.", "mande uma linha por chave, ou use o modo que pergunta: sudo prumo sentinela configurar --perguntar")
         chave, texto = m.group(1), _tira_aspas(m.group(2))
         if chave not in PADROES:
             raise ErroSentinela(f"a chave {chave} (linha {n}) não existe na sentinela.", "as chaves válidas: " + ", ".join(PADROES))
@@ -516,7 +516,7 @@ def configurar(args=()):
     else:
         novos = le_pares_da_entrada()
     if not novos:
-        raise ErroSentinela("a entrada veio vazia: não recebi nenhum CHAVE=valor.", "use o modo que pergunta: sudo dgclaw sentinela configurar --perguntar")
+        raise ErroSentinela("a entrada veio vazia: não recebi nenhum CHAVE=valor.", "use o modo que pergunta: sudo prumo sentinela configurar --perguntar")
     caminho = caminhos()["conf"]
     pares, _ = ler_pares(caminho)
     teste_cfg = dict(PADROES)
@@ -2254,10 +2254,10 @@ def corpo_aviso(cfg, a, est, agentes_mal, agora_ts):
         L.append("O que eu já fiz: " + "; ".join(feitos) + ".")
     if a["nd"] and a["tipo"] != "resolvido":
         L.append('O que fazer agora: peça ao Admin no painel "faz a faxina do disco", ou no servidor rode')
-        L.append("sudo dgclaw sentinela levantar")
+        L.append("sudo prumo sentinela levantar")
     elif a["nr"] and not agentes_mal:
         L.append("O que fazer agora: peça ao Admin para ver o que está usando memória, ou no servidor rode")
-        L.append("sudo dgclaw sentinela estado")
+        L.append("sudo prumo sentinela estado")
     return "\n".join(L).strip()
 
 
@@ -2332,9 +2332,9 @@ def le_painel():
         with open(caminho, encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError:
-        raise ErroSentinela(f"a sentinela ainda não rodou nesta máquina (falta {caminho}).", "rode uma rodada agora: sudo dgclaw sentinela rodar. Se nunca rodou sozinha, confira: systemctl status dgclaw-sentinela.timer")
+        raise ErroSentinela(f"a sentinela ainda não rodou nesta máquina (falta {caminho}).", "rode uma rodada agora: sudo prumo sentinela rodar. Se nunca rodou sozinha, confira: systemctl status dgclaw-sentinela.timer")
     except (OSError, ValueError) as e:
-        raise ErroSentinela(f"não consegui ler {caminho} ({e}).", "rode sudo dgclaw sentinela rodar para regravar o estado.")
+        raise ErroSentinela(f"não consegui ler {caminho} ({e}).", "rode sudo prumo sentinela rodar para regravar o estado.")
 
 
 def cmd_estado(args):
@@ -2413,7 +2413,7 @@ def cmd_levantar(args):
             print(f"  {fmt_gb(o['gb']):>7} GB  {o['caminho']}  " + (f"[a faxina limpa isto: {o['item_faxina']}]" if o["item_faxina"] else "[fora da faxina automática: só apague com o ok do dono]"))
         for p in puladas:
             print(f"  pulei {p}")
-        print("Para limpar o que o catálogo cobre: sudo dgclaw sentinela faxinar --executar")
+        print("Para limpar o que o catálogo cobre: sudo prumo sentinela faxinar --executar")
     return 0
 
 
@@ -2432,7 +2432,7 @@ def cmd_faxinar(args):
     if "--json" in args:
         print(json.dumps({"executado": executar, "itens": res}, ensure_ascii=False, indent=2))
     else:
-        print("Faxina feita:" if executar else "Simulação (nada foi apagado). Para executar: sudo dgclaw sentinela faxinar --executar")
+        print("Faxina feita:" if executar else "Simulação (nada foi apagado). Para executar: sudo prumo sentinela faxinar --executar")
         for r in res:
             if executar:
                 print(f"  {r['id']}: liberou {r['liberou_mb']:.0f} MB" + ("" if r["ok"] else "  (não deu certo, veja o log)") + ("  (parcial, rode de novo)" if r.get("parcial") else ""))
@@ -2461,7 +2461,7 @@ def cmd_reserva(args):
         if sub == "liberar":
             gb = apaga_reserva() / GB
             if gb <= 0:
-                raise ErroSentinela(f"não há reserva para liberar em {c['reserva']}.", "veja o estado com: sudo dgclaw sentinela reserva estado")
+                raise ErroSentinela(f"não há reserva para liberar em {c['reserva']}.", "veja o estado com: sudo prumo sentinela reserva estado")
             est["reserva"]["liberada_em"] = agora()
             protegido("o estado interno", lambda: grava_atomico(c["estado"], json.dumps(est, ensure_ascii=False), 0o600))
             protegido("o histórico", lambda: anexa_linhas(c["historico"], [json.dumps({"em": iso(agora()), "tipo": "reserva", "descricao": f"reserva liberada à mão ({fmt_gb(gb)} GB)"}, ensure_ascii=False)]))
@@ -2527,14 +2527,14 @@ def cmd_testar(args):
 
 AJUDA = """dgclaw sentinela: a vigia do disco, da memória, dos agentes e dos serviços desta máquina.
 
-  dgclaw sentinela estado [--json]            o que a sentinela vê agora
-  dgclaw sentinela rodar                      uma rodada agora (o timer faz isto a cada minuto)
-  dgclaw sentinela levantar [--json]          as 20 maiores pastas e quais a faxina cobre (não apaga nada)
-  dgclaw sentinela faxinar [--executar] [--json]   sem --executar só simula e mostra quanto cada item liberaria
-  dgclaw sentinela reserva estado|liberar|recriar  a reserva de disco (o balão de ar)
-  dgclaw sentinela testar-avisos [--json]     manda um aviso de teste em cada canal configurado
-  dgclaw sentinela configurar --perguntar     pergunta cada campo no terminal (token e senhas sem eco): o jeito para a pessoa
-  dgclaw sentinela configurar                 lê CHAVE=valor da entrada padrão (o painel usa). Nunca ponha segredo em
+  prumo sentinela estado [--json]            o que a sentinela vê agora
+  prumo sentinela rodar                      uma rodada agora (o timer faz isto a cada minuto)
+  prumo sentinela levantar [--json]          as 20 maiores pastas e quais a faxina cobre (não apaga nada)
+  prumo sentinela faxinar [--executar] [--json]   sem --executar só simula e mostra quanto cada item liberaria
+  prumo sentinela reserva estado|liberar|recriar  a reserva de disco (o balão de ar)
+  prumo sentinela testar-avisos [--json]     manda um aviso de teste em cada canal configurado
+  prumo sentinela configurar --perguntar     pergunta cada campo no terminal (token e senhas sem eco): o jeito para a pessoa
+  prumo sentinela configurar                 lê CHAVE=valor da entrada padrão (o painel usa). Nunca ponha segredo em
                                               comando: ele ficaria no histórico do shell e em /proc/<pid>/cmdline
 
 Chaves: """ + ", ".join(PADROES) + "\n"
@@ -2546,7 +2546,7 @@ def main(argv):
         return 0
     sub, resto = argv[0], argv[1:]
     if not raiz() and os.geteuid() != 0:
-        raise ErroSentinela("a sentinela precisa rodar como root.", f"rode com sudo: sudo dgclaw sentinela {sub}")
+        raise ErroSentinela("a sentinela precisa rodar como root.", f"rode com sudo: sudo prumo sentinela {sub}")
     if sub == "rodar":
         return rodar()
     if sub == "configurar":
@@ -2562,7 +2562,7 @@ def main(argv):
         return cmd_reserva(resto)
     if sub == "testar-avisos":
         return cmd_testar(resto)
-    raise ErroSentinela(f"o subcomando '{sub}' não existe.", "veja os subcomandos com: dgclaw sentinela ajuda")
+    raise ErroSentinela(f"o subcomando '{sub}' não existe.", "veja os subcomandos com: prumo sentinela ajuda")
 
 
 if __name__ == "__main__":
@@ -2575,5 +2575,5 @@ if __name__ == "__main__":
         sys.exit(0)
     except Exception as e:  # noqa: BLE001 - qualquer falha inesperada precisa dizer o que foi, nunca sumir
         print(f"\nNão deu certo: erro inesperado na sentinela ({type(e).__name__}: {limpa(e, 300)}).\n"
-              "O que fazer: rode de novo com sudo dgclaw sentinela rodar e, se repetir, mande esta mensagem ao Admin.", file=sys.stderr)
+              "O que fazer: rode de novo com sudo prumo sentinela rodar e, se repetir, mande esta mensagem ao Admin.", file=sys.stderr)
         sys.exit(1)

@@ -343,7 +343,7 @@ frota atualizar alfa --sim
 nega "nunca passa --ok-do-dono nem --forcar" grep -q -- "--ok-do-dono\|--forcar\|--sem-personalizacoes\|--apesar" "$STUB_LOG" "$STUB_LOG.roteiros"
 reset
 printf 'Nao deu certo: falta o parecer.\n' >"$STUB_ESTADO/host-alfa.atualizar.out"; echo 20 >"$STUB_ESTADO/host-alfa.atualizar.rc"
-PEND_JSON='{"ok":false,"versao":"1.2.3","commit":"x","itens":[{"id":"atualizacao","estado":"falha","motivo":"ha versao nova (1.2.3 para 1.3.0) e a faixa vai aparecer","o_que_fazer":"atualize"},{"id":"versao","estado":"ok","motivo":"DG Claw 1.2.3","o_que_fazer":""}]}'
+PEND_JSON='{"ok":false,"versao":"1.2.3","commit":"x","itens":[{"id":"atualizacao","estado":"falha","motivo":"ha versao nova (1.2.3 para 1.3.0) e a faixa vai aparecer","o_que_fazer":"atualize"},{"id":"versao","estado":"ok","motivo":"Prumo da Locadora 1.2.3","o_que_fazer":""}]}'
 printf '%s\n' "$PEND_JSON" >"$STUB_ESTADO/host-alfa.vcp.out"; echo 1 >"$STUB_ESTADO/host-alfa.vcp.rc"
 frota atualizar alfa --sim
 igual "parado (20) com so a versao nova pendente: o lote sai com 0" "0" "$?"

@@ -156,12 +156,12 @@ e o religa sozinho quando a memória normaliza. Ela nunca reinicia agente nem se
 O agente que você mesmo parou com `prumo agente parar` aparece como parado e não dispara alarme.
 
 **Como receber os avisos.** Sem Telegram ou e-mail configurados, os alarmes só aparecem no painel. Peça ao Admin
-para explicar o passo a passo, e rode você mesmo no terminal do servidor `sudo dgclaw sentinela configurar --perguntar`,
+para explicar o passo a passo, e rode você mesmo no terminal do servidor `sudo prumo sentinela configurar --perguntar`,
 que pergunta o token e as senhas sem mostrá-los. Eles nunca vão na conversa. O passo a passo, inclusive do monitor
 externo que avisa se o servidor inteiro cair, está em [SENTINELA.md](../SENTINELA.md).
 
-**Como pedir.** "Admin, como está a saúde do servidor?" Ele roda `sudo dgclaw sentinela estado`. Para ver o que está
-ocupando espaço: `sudo dgclaw sentinela levantar`. Quem apaga o que não é do catálogo é você, com o Admin, caso a caso.
+**Como pedir.** "Admin, como está a saúde do servidor?" Ele roda `sudo prumo sentinela estado`. Para ver o que está
+ocupando espaço: `sudo prumo sentinela levantar`. Quem apaga o que não é do catálogo é você, com o Admin, caso a caso.
 
 ## Boletins de segurança
 

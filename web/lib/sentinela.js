@@ -21,7 +21,7 @@ const TIMEOUT_TESTE_MS = 60 * 1000;
 const MAX_SAIDA = 256 * 1024;
 const NIVEIS = ['ok', 'aviso', 'serio', 'critico'];
 const ESTADOS_AGENTE = ['ok', 'caido', 'canal_caido', 'parado'];
-const COMO_REFAZER = 'Rode "sudo dgclaw sentinela rodar" no servidor para refazê-lo.';
+const COMO_REFAZER = 'Rode "sudo prumo sentinela rodar" no servidor para refazê-lo.';
 
 const INVISIVEIS = '\\u0000-\\u001F\\u007F-\\u009F\\u200B-\\u200F\\u2028-\\u2029\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF';
 const CONTROLE = new RegExp(`[${INVISIVEIS}]`, 'g');
@@ -231,11 +231,11 @@ function criarSentinela(opcoes) {
         const cortaStderr = texto(String(stderr || ''), 300) || '(sem mensagem)';
         if (err && (err.killed || err.signal === 'SIGTERM')) {
           log('erro', 'Sentinela: o teste de avisos passou de 60 s e foi interrompido.');
-          resolve(H.erroJson(res, 504, 'O teste de avisos demorou mais de 60 segundos e foi interrompido. Algum canal pode estar sem resposta; rode "sudo dgclaw sentinela testar-avisos" no servidor para ver qual.'));
+          resolve(H.erroJson(res, 504, 'O teste de avisos demorou mais de 60 segundos e foi interrompido. Algum canal pode estar sem resposta; rode "sudo prumo sentinela testar-avisos" no servidor para ver qual.'));
           return;
         }
         log('erro', `Sentinela: o teste de avisos não devolveu um resultado legível (${err ? err.code || err.message : 'saída vazia'}): ${cortaStderr}`);
-        resolve(H.erroJson(res, 502, `O teste de avisos não terminou como esperado (${err && err.code ? `código ${err.code}` : 'saída ilegível'}: ${cortaStderr}). Rode "sudo dgclaw sentinela testar-avisos" no servidor para ver o detalhe.`));
+        resolve(H.erroJson(res, 502, `O teste de avisos não terminou como esperado (${err && err.code ? `código ${err.code}` : 'saída ilegível'}: ${cortaStderr}). Rode "sudo prumo sentinela testar-avisos" no servidor para ver o detalhe.`));
       });
     });
   }

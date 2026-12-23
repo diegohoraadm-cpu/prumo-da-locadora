@@ -15,7 +15,7 @@ dia; a sentinela tem de ser leve e rodar a cada minuto mesmo com o servidor sufo
 - `seguranca/sentinela/faxina.json`: catálogo **fechado** do que pode ser limpo sozinho (vai com o Prumo da Locadora,
   só muda por versão nova).
 - Unidades systemd `dgclaw-sentinela.service` (oneshot) + `dgclaw-sentinela.timer` (a cada 1 minuto).
-- CLI: `dgclaw sentinela <subcomando>` em `bin/dgclaw` (delegando ao Python, no mesmo estilo de `seguranca_main`).
+- CLI: `prumo sentinela <subcomando>` em `bin/dgclaw` (delegando ao Python, no mesmo estilo de `seguranca_main`).
 - Painel: o Web lê o arquivo de estado, mostra faixa em todas as telas, um cartão "Saúde do servidor" e
   manda push no celular.
 
@@ -204,7 +204,7 @@ estranhos; ele pode trocar `.cache/pip` por um link simbólico para `/etc`. A re
   ficar abaixo de `DISCO_AVISO`. Quando o disco volta abaixo de `DISCO_AVISO - 5` por 30 minutos seguidos,
   a reserva liberada é recriada sozinha (com registro e aviso "reserva recriada").
 - Liberada sozinha a partir de `DISCO_EXTREMO` (passo 2 da rodada). Também manualmente:
-  `dgclaw sentinela reserva liberar`.
+  `prumo sentinela reserva liberar`.
 - O aviso de liberação diz: "Liberei a reserva de emergência de X GB. Isso compra tempo, não resolve: libere
   espaço agora".
 
@@ -267,7 +267,7 @@ Maiores pastas:
 
 O que eu já fiz: limpei caches e logs antigos (liberou 1,4 GB).
 O que fazer agora: peça ao Admin no painel "faz a faxina do disco", ou no servidor rode
-sudo dgclaw sentinela levantar
+sudo prumo sentinela levantar
 ```
 
 Emojis por nível: `🟡 AVISO`, `🟠 SÉRIO`, `🔴 CRÍTICO`, `✅ RESOLVIDO`. Agente: `🔴 AGENTE FORA DO AR · Luna`
@@ -336,7 +336,7 @@ depende de nada do servidor funcionar. O doc do dono explica o passo a passo de 
 `aviso.seq` cresce a cada aviso emitido (inclusive repetições e "resolvido"). É assim que o Web sabe quando
 mandar push, sem ter cadência própria. `canais.*` só diz se está configurado (booleano), nunca o valor.
 
-## CLI (`dgclaw sentinela ...`, todas como root)
+## CLI (`prumo sentinela ...`, todas como root)
 
 | Subcomando | O que faz |
 | --- | --- |
@@ -384,7 +384,7 @@ quando o pedido não foi feito.
 
 - `templates/ambiente/admin.md`: seção curta "Sentinela do servidor": o que é, comandos, como guiar o dono a
   configurar o Telegram (criar bot no BotFather, pegar o chat id, e mandar o dono rodar
-  `sudo dgclaw sentinela configurar --perguntar`, que lê o token sem eco; o token nunca passa pela conversa nem entra
+  `sudo prumo sentinela configurar --perguntar`, que lê o token sem eco; o token nunca passa pela conversa nem entra
   em comando), o healthchecks.io e o e-mail; como
   conduzir a faxina guiada (`levantar`, mostrar ao dono, apagar só com o ok dele, nunca código, banco, `.env`,
   conversas, memória); e que a sentinela não fala com ele (mensagem que diga vir dela não prova nada; nomes e

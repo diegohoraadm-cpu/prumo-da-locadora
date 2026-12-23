@@ -246,6 +246,43 @@ test('automático: falha do runner SÓ devolve a reserva quando garante que nada
   } finally { t.limpa(); }
 });
 
+test('automático: pedido que nem chegou ao runner é tentado de novo, uma vez a cada 10 min, com limite e sem duplicar', async () => {
+  const M = 60 * 1000;
+  const op = { falha: true, antesDoEnvio: true };
+  const runner = runnerFalso(op);
+  const t = montar({ dados: { luna: { itens: [item()] } }, runner });
+  try {
+    const v = ligado(t);
+    await v.reavaliar(T0);
+    await v.reavaliar(T0 + M);
+    assert.equal(runner.chamadas.length, 1, 'antes de 10 minutos não insiste');
+    op.falha = false;
+    const v2 = t.criar();   // o Web reiniciado lembra que faltou enviar
+    await v2.reavaliar(T0 + 11 * M);
+    assert.equal(runner.chamadas.length, 2, 'o runner voltou: o pedido sai');
+    assert.ok(v2.estado().incidentes[0].pedidoAutomaticoEm);
+    await v2.reavaliar(T0 + 60 * M);
+    assert.equal(runner.chamadas.length, 2, 'enviado: não repete');
+  } finally { t.limpa(); }
+  const t2 = montar({ dados: { luna: { itens: [item()] } }, runner: runnerFalso({ falha: true, antesDoEnvio: true }) });
+  try {
+    const v = ligado(t2);
+    for (let i = 0; i < 12; i++) await v.reavaliar(T0 + i * 11 * M);
+    assert.equal(t2.runner.chamadas.length, 6, 'para depois de 6 tentativas');
+    assert.ok(t2.logs.some((l) => /parei de tentar/.test(l)));
+  } finally { t2.limpa(); }
+  // desligado no meio do caminho: não envia
+  const t3 = montar({ dados: { luna: { itens: [item()] } }, runner: runnerFalso({ falha: true, antesDoEnvio: true }) });
+  try {
+    const v = ligado(t3);
+    await v.reavaliar(T0);
+    const arq = path.join(t3.dataDir, 'integracoes', 'automatico.json');
+    fs.writeFileSync(arq, JSON.stringify({ ...JSON.parse(fs.readFileSync(arq, 'utf8')), ligado: false }));
+    await t3.criar().reavaliar(T0 + 30 * M);
+    assert.equal(t3.runner.chamadas.length, 1);
+  } finally { t3.limpa(); }
+});
+
 test('automático: o runner lançar exceção ou não responder deixa o envio contado (incerto) e não reenvia', async () => {
   for (const input of [async () => { throw new Error('conexão caiu'); }, async () => undefined]) {
     const t = montar({ dados: { luna: { itens: [item()] } }, runner: { chamadas: [], input } });

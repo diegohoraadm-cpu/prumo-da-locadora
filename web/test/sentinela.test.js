@@ -181,6 +181,63 @@ test('push: a primeira leitura saudável (sem aviso) vira a referência e o prim
   assert.equal(enviados[0].titulo, 'Primeiro');
 });
 
+test('push que não chegou a nenhum aparelho é tentado de novo, sobrevive a reinício e tem limite', async () => {
+  let t = Date.parse('2026-12-23T12:00:00Z');
+  let resposta = { inscricoes: 2, ok: 0, removidas: 0, falhas: [{ id: 'a' }, { id: 'b' }] };
+  let chamadas = 0;
+  const push = { enviar: async () => { chamadas++; return resposta; } };
+  const { s, dados, cap } = novaSentinela({ push, agora: () => t });
+  const arq = path.join(dados, 'sentinela', 'estado.json');
+  let mt = Date.now();
+  const grava = (seq) => {
+    fs.mkdirSync(path.dirname(arq), { recursive: true });
+    fs.writeFileSync(arq, JSON.stringify(estado({ aviso: { seq, nivel: 'critico', titulo: 'T', corpo: 'C' } })));
+    mt += 5000; fs.utimesSync(arq, new Date(mt), new Date(mt));
+  };
+  const guardado = () => JSON.parse(fs.readFileSync(path.join(dados, 'sentinela', 'push.json'), 'utf8')).seq;
+  grava(1); await s.verificar();
+  grava(2); await s.verificar();
+  assert.equal(chamadas, 1);
+  assert.equal(guardado(), 1, 'sem entrega, o aviso não é dado como enviado');
+  await s.verificar();
+  assert.equal(chamadas, 1, 'não martela: espera 1 minuto');
+  const s2 = criarSentinela({ dataDir: dados, log: cap.log, push, agora: () => t });
+  await s2.verificar();
+  assert.equal(chamadas, 2, 'o Web reiniciado tenta de novo');
+  t += 61 * 1000;
+  resposta = { inscricoes: 2, ok: 1, removidas: 0, falhas: [{ id: 'b' }] };
+  await s2.verificar();
+  assert.equal(chamadas, 3);
+  assert.equal(guardado(), 2, 'chegou a um aparelho: enviado');
+  t += 24 * 3600 * 1000; await s2.verificar();
+  assert.equal(chamadas, 3, 'e não repete');
+  // limite de tentativas
+  resposta = { inscricoes: 1, ok: 0, removidas: 0, falhas: [{ id: 'a' }] };
+  grava(3);
+  for (let i = 0; i < 20; i++) { await s2.verificar(); t += 3 * 3600 * 1000; }
+  assert.equal(chamadas, 3 + 8, 'desiste depois de 8 tentativas');
+  assert.equal(guardado(), 3);
+  assert.match(cap.texto(), /desisti deste aviso/);
+  // sem aparelho inscrito não há o que repetir
+  resposta = { inscricoes: 0, ok: 0, removidas: 0, falhas: [] };
+  grava(4); await s2.verificar();
+  assert.equal(guardado(), 4);
+});
+test('push: uma verificação que chega durante o envio não manda o mesmo aviso duas vezes', async () => {
+  let solta; let chamadas = 0;
+  const push = { enviar: () => { chamadas++; return new Promise((r) => { solta = () => r({ inscricoes: 1, ok: 1, removidas: 0, falhas: [] }); }); } };
+  const { s, dados } = novaSentinela({ push });
+  const arq = path.join(dados, 'sentinela', 'estado.json');
+  fs.mkdirSync(path.dirname(arq), { recursive: true });
+  fs.writeFileSync(arq, JSON.stringify(estado({ aviso: { seq: 1, nivel: 'critico', titulo: 'T', corpo: 'C' } })));
+  await s.verificar();
+  fs.writeFileSync(arq, JSON.stringify(estado({ aviso: { seq: 2, nivel: 'critico', titulo: 'T', corpo: 'C' } })));
+  fs.utimesSync(arq, new Date(Date.now() + 5000), new Date(Date.now() + 5000));
+  const primeira = s.verificar();
+  await s.verificar();
+  solta(); await primeira; await s.verificar();
+  assert.equal(chamadas, 1);
+});
 test('push que falha vai para o log e não derruba a verificação nem repete no tick seguinte', async () => {
   const { s, dados, cap, enviados } = novaSentinela({ push: { enviar: async () => { throw new TypeError('aviso inválido de teste'); } } });
   const arq = path.join(dados, 'sentinela', 'estado.json');

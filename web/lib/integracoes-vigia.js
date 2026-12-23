@@ -23,6 +23,8 @@ const SEIS_HORAS_MS = 6 * HORA_MS;
 const DIA_MS = 24 * HORA_MS;
 const MAX_POR_DIA = 5;
 const INTERVALO_MS = 60 * 1000;
+const MAX_SEM_ENVIO = 6;                    // tentativas de um pedido automático que nem chegou ao runner
+const ESPERA_SEM_ENVIO_MS = 10 * 60 * 1000;
 const RX_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 // Pedido manual: no máximo esta quantidade de linhas (o texto precisa caber no limite de uma mensagem da conversa).
 const MAX_LINHAS_PEDIDO = 9;
@@ -169,7 +171,7 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
     const formatoOk = !!i && typeof i === 'object' && Array.isArray(i.incidentes) && (i.silenciadas === undefined || Array.isArray(i.silenciadas));
     if (formatoOk) {
       incidentes = i.incidentes.filter((x) => x && typeof x.id === 'string' && typeof x.agente === 'string' && RX_SLUG.test(x.agente) && typeof x.integracao === 'string' && RX_ID.test(x.integracao))
-        .map((x) => ({ id: x.id, agente: x.agente, integracao: x.integracao, categoria: categoriaDe(x.categoria), abertoEm: String(x.abertoEm), adiadoAte: x.adiadoAte || null, pedidoAutomaticoEm: x.pedidoAutomaticoEm || null, instancia: typeof x.instancia === 'string' ? x.instancia : null }));
+        .map((x) => ({ id: x.id, agente: x.agente, integracao: x.integracao, categoria: categoriaDe(x.categoria), abertoEm: String(x.abertoEm), adiadoAte: x.adiadoAte || null, pedidoAutomaticoEm: x.pedidoAutomaticoEm || null, semEnvio: Number.isInteger(x.semEnvio) && x.semEnvio > 0 ? x.semEnvio : 0, semEnvioEm: typeof x.semEnvioEm === 'string' ? x.semEnvioEm : null, instancia: typeof x.instancia === 'string' ? x.instancia : null }));
       silenciadas = Array.isArray(i.silenciadas) ? i.silenciadas.filter((s) => s && typeof s.agente === 'string' && RX_SLUG.test(s.agente) && typeof s.integracao === 'string' && RX_ID.test(s.integracao)).map((s) => ({ agente: s.agente, integracao: s.integracao, instancia: typeof s.instancia === 'string' ? s.instancia : null })) : [];
     } else if (i !== null) {
       log('erro', `Integrações: ${arqIncidentes} não tem o formato esperado; começo vazio.`);
@@ -206,7 +208,7 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
     return null;
   }
 
-  /** Só ao ABRIR um incidente. Devolve a promessa do envio (para teste) ou null quando não enviou. */
+  /** Ao ABRIR um incidente, e de novo só quando a tentativa anterior nem chegou ao runner (podeRetomar). Devolve a promessa do envio (para teste) ou null quando não enviou. */
   function pedidoAutomatico(inc, agoraMs) {
     if (!automatico.ligado || inc.pedidoAutomaticoEm) return null;
     const rotulo = `${inc.agente}/${inc.integracao}`;
@@ -257,7 +259,10 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
       if (r && r.ok === false && r.antesDoEnvio === true) {
         // A conexão nem abriu: o pedido com certeza não chegou ao runner.
         desfazReserva();
-        log('erro', `Integrações: o pedido automático ao Admin para ${rotulo} (incidente ${inc.id}) não chegou ao runner: ${r.erro || 'sem motivo informado'}. Não contou como enviado; peça pelo botão "Pedir ao Admin para verificar".`);
+        inc.semEnvio = (inc.semEnvio || 0) + 1;
+        inc.semEnvioEm = em;
+        const depois = inc.semEnvio < MAX_SEM_ENVIO ? `tento de novo em ${ESPERA_SEM_ENVIO_MS / 60000} minutos` : `foram ${inc.semEnvio} tentativas e parei de tentar`;
+        log('erro', `Integrações: o pedido automático ao Admin para ${rotulo} (incidente ${inc.id}) não chegou ao runner: ${r.erro || 'sem motivo informado'}. Não contou como enviado; ${depois}. Se preferir, peça pelo botão "Pedir ao Admin para verificar".`);
         tentaGravar(() => { gravaIncidentes(); gravaAutomatico(); }, 'os incidentes');
         return false;
       }
@@ -268,6 +273,14 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
       log('erro', `Integrações: o runner não respondeu ao pedido automático ao Admin para ${rotulo} (incidente ${inc.id}); o resultado ficou incerto. Ele continua contado como enviado e por isso não será reenviado; se o Admin não apareceu, peça pelo botão "Pedir ao Admin para verificar".`);
       return false;
     })();
+  }
+
+  /** Incidente ainda aberto cujo pedido comprovadamente não chegou ao runner. Envio incerto nunca entra aqui. */
+  function podeRetomar(inc, agoraMs) {
+    if (inc.pedidoAutomaticoEm || !inc.semEnvio || inc.semEnvio >= MAX_SEM_ENVIO) return false;
+    if (inc.adiadoAte && Date.parse(inc.adiadoAte) > agoraMs) return false;
+    const ultima = Date.parse(inc.semEnvioEm);
+    return !Number.isFinite(ultima) || agoraMs - ultima >= ESPERA_SEM_ENVIO_MS;
   }
 
   // ── reavaliação ────────────────────────────────────────────────────────────
@@ -323,7 +336,7 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
           inc = {
             id: crypto.randomUUID(), agente: ag.slug, integracao: it.id,
             categoria: categoriaDe(it.ultimaFalhaResultado || it.ultimoResultado),
-            abertoEm: new Date(agoraN).toISOString(), adiadoAte: null, pedidoAutomaticoEm: null, instancia: instAtual.get(ag.slug) || null,
+            abertoEm: new Date(agoraN).toISOString(), adiadoAte: null, pedidoAutomaticoEm: null, semEnvio: 0, semEnvioEm: null, instancia: instAtual.get(ag.slug) || null,
           };
           incidentes.push(inc);
           novos.push(inc);
@@ -335,7 +348,9 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
     naoMedidos = nao;
 
     const envios = [];
-    for (const inc of novos) { const p = pedidoAutomatico(inc, agoraN); if (p) envios.push(p); }
+    const semMedir = new Set(nao.map((n) => n.agente));
+    const retomar = incidentes.filter((i) => !novos.includes(i) && faixa.has(i.id) && !semMedir.has(i.agente) && podeRetomar(i, agoraN));
+    for (const inc of [...novos, ...retomar]) { const p = pedidoAutomatico(inc, agoraN); if (p) envios.push(p); }
     const corte = agoraN - SETE_DIAS_MS;
     const enviosAntes = automatico.envios.length;
     automatico.envios = automatico.envios.filter((e) => Date.parse(e.em) >= corte);

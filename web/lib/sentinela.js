@@ -15,6 +15,7 @@ const H = require('./http');
 
 const BASE = '/api/v1/sentinela';
 const CACHE_MS = 30 * 1000;
+const MAX_TENTATIVAS_PUSH = 8;   // esperas de 1, 2, 4... minutos: cerca de 2 horas ao todo
 const PARADA_S = 5 * 60;
 const MAX_ARQUIVO = 1024 * 1024;
 const TIMEOUT_TESTE_MS = 60 * 1000;
@@ -98,6 +99,8 @@ function criarSentinela(opcoes) {
   let seqCarregado = false;
   let timer = null;
   let testando = false;
+  let enviando = false;
+  let pendente = null;         // { seq, tentativas, proximaEm }: aviso que ainda não chegou a nenhum aparelho
   let falhaLogada = null;
 
   /** { ausente: true } | { erro } | { estado }. Um stat por chamada; relê o arquivo só quando o mtime (ou o tamanho) muda. */
@@ -156,7 +159,24 @@ function criarSentinela(opcoes) {
     }
   }
 
-  /** Manda push quando aviso.seq cresceu. A primeira leitura só guarda: um aviso que já existia ao iniciar não vai ao celular. Nunca lança. */
+  /** O aviso não chegou a nenhum aparelho: marca a próxima tentativa, ou desiste depois de MAX_TENTATIVAS_PUSH. */
+  function adiaPush(seq, motivo) {
+    const tentativas = (pendente && pendente.seq === seq ? pendente.tentativas : 0) + 1;
+    if (tentativas >= MAX_TENTATIVAS_PUSH) {
+      pendente = null;
+      gravaSeq(seq);
+      log('erro', `Sentinela: não consegui mandar o aviso ${seq} ao celular (${motivo}). Foram ${tentativas} tentativas e desisti deste aviso; ele continua no painel, em Segurança.`);
+      return;
+    }
+    const minutos = 2 ** (tentativas - 1);
+    pendente = { seq, tentativas, proximaEm: agora() + minutos * 60 * 1000 };
+    log('erro', `Sentinela: não consegui mandar o aviso ${seq} ao celular (${motivo}). Tento de novo em ${minutos} min.`);
+  }
+
+  /**
+   * Manda push quando aviso.seq cresceu. A primeira leitura só guarda: um aviso que já existia ao iniciar não vai ao celular.
+   * O seq só é guardado depois que o aviso chegou a algum aparelho (ou quando não há aparelho inscrito). Nunca lança.
+   */
   async function verificar() {
     const l = lerEstado();
     if (l.ausente) return;
@@ -173,8 +193,9 @@ function criarSentinela(opcoes) {
       return;
     }
     if (antes === aviso.seq) return;
-    gravaSeq(aviso.seq);
-    if (antes == null || aviso.seq < antes) return;   // primeira leitura, ou a sentinela recomeçou a contagem: só guarda
+    if (antes == null || aviso.seq < antes) { pendente = null; gravaSeq(aviso.seq); return; }   // primeira leitura, ou a sentinela recomeçou a contagem: só guarda
+    if (enviando || (pendente && pendente.seq === aviso.seq && agora() < pendente.proximaEm)) return;
+    enviando = true;
     const critico = aviso.nivel === 'critico';
     try {
       const r = await push.enviar({
@@ -184,9 +205,15 @@ function criarSentinela(opcoes) {
         url: '/seguranca#saude-servidor',
         exigir_interacao: critico,
       });
+      // Basta um aparelho ter recebido: repetir para todos por causa de um só incomodaria quem já viu.
+      if (!r.ok && r.falhas && r.falhas.length) { adiaPush(aviso.seq, `nenhum dos ${r.inscricoes} aparelhos recebeu`); return; }
+      pendente = null;
+      gravaSeq(aviso.seq);
       log('info', `Sentinela: aviso ${aviso.seq} (${aviso.nivel || 'sem nível'}) mandado ao celular: ${r.ok} de ${r.inscricoes} aparelhos${r.falhas && r.falhas.length ? `, ${r.falhas.length} falha(s)` : ''}.`);
     } catch (e) {
-      log('erro', `Sentinela: não consegui mandar o aviso ${aviso.seq} ao celular (${e.message}).`);
+      adiaPush(aviso.seq, e.message);
+    } finally {
+      enviando = false;
     }
   }
 

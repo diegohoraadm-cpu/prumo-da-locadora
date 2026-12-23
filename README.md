@@ -113,14 +113,6 @@ para `sudo prumo atualizar`. Quem já tem podman ou docker no servidor deve usar
 - **Saúde e emergência**: o painel confere se cada assistente está respondendo, a Sentinela avisa você no celular e no Telegram quando um deles para (e tenta consertar sozinha), e há um roteiro de socorro ([docs/EMERGENCIA.md](docs/EMERGENCIA.md)).
 - **Manual**: o que o Prumo da Locadora faz e como se usa, página por página, aberto pelo painel em ☰ > Manual ([docs/manual/README.md](docs/manual/README.md)).
 - **Provedores**: Claude Code ou Codex, escolhidos na instalação ([docs/PROVEDORES.md](docs/PROVEDORES.md)).
-- **Mesa de tarefas**: uma tela com o que cada agente faz, o que travou e o que espera por você ([docs/MESA-DE-TAREFAS.md](docs/MESA-DE-TAREFAS.md)).
-- **Memória semântica**: o agente acha o que você disse pelo sentido, mesmo com outras palavras ([docs/MEMORIA-SEMANTICA.md](docs/MEMORIA-SEMANTICA.md)).
-- **Canais**: o chat do painel vem pronto; o WhatsApp é um canal opcional ([docs/CANAL-WHATSAPP.md](docs/CANAL-WHATSAPP.md)).
-- **Modo escondido**: mascara nomes, valores e chaves na tela para mostrar uma conversa sem expor dados ([docs/MODO-ESCONDIDO.md](docs/MODO-ESCONDIDO.md)).
-- **Saúde e modo seguro**: o painel confere se cada agente está respondendo, não só de pé ([docs/SAUDE-E-MODO-SEGURO.md](docs/SAUDE-E-MODO-SEGURO.md)).
-- **Emergência**: roteiro de socorro para quando um agente para ou fica estranho ([docs/EMERGENCIA.md](docs/EMERGENCIA.md)).
-- **Projeto de cliente**: o Prumo da Locadora oficial na VPS do cliente, com acesso temporário do suporte por chave SSH ([docs/PROJETO-DE-CLIENTE.md](docs/PROJETO-DE-CLIENTE.md)).
-- **Entrega de cliente**: checklist e smoke test (`/opt/dgclaw/app/scripts/smoke-entrega.sh`) para conferir a VPS antes de entregar ([docs/ENTREGA-CLIENTE.md](docs/ENTREGA-CLIENTE.md)).
 
 ## Se algo der errado
 

@@ -227,6 +227,10 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
     return null;
   }
 
+  const proximoPasso = (inc) => (inc.semEnvio < MAX_SEM_ENVIO
+    ? `tento de novo em ${ESPERA_SEM_ENVIO_MS / 60000} minutos, sem precisar pedir à mão`
+    : `foram ${inc.semEnvio} tentativas e parei de tentar; peça pelo botão "Pedir ao Admin para verificar"`);
+
   /** Ao ABRIR um incidente, e de novo só quando a tentativa anterior nem chegou ao runner (podeRetomar). Devolve a promessa do envio (para teste) ou null quando não enviou. */
   function pedidoAutomatico(inc, agoraMs) {
     if (!automatico.ligado || inc.pedidoAutomaticoEm) return null;
@@ -268,7 +272,7 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
       inc.semEnvio = (inc.semEnvio || 0) + 1;
       inc.semEnvioEm = em;
       tentaGravar(gravaIncidentes, 'os incidentes');   // o incidentes.json pode ter sido gravado com a reserva antes de o automatico.json falhar
-      log('erro', `Integrações: o pedido automático ao Admin para ${rotulo} (incidente ${inc.id}) não foi enviado porque não consegui gravar a reserva no disco. Peça pelo botão "Pedir ao Admin para verificar".`);
+      log('erro', `Integrações: o pedido automático ao Admin para ${rotulo} (incidente ${inc.id}) não foi enviado porque não consegui gravar a reserva no disco; ${proximoPasso(inc)}.`);
       return null;
     }
     return (async () => {
@@ -283,8 +287,7 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
         desfazReserva();
         inc.semEnvio = (inc.semEnvio || 0) + 1;
         inc.semEnvioEm = em;
-        const depois = inc.semEnvio < MAX_SEM_ENVIO ? `tento de novo em ${ESPERA_SEM_ENVIO_MS / 60000} minutos` : `foram ${inc.semEnvio} tentativas e parei de tentar`;
-        log('erro', `Integrações: o pedido automático ao Admin para ${rotulo} (incidente ${inc.id}) não chegou ao runner: ${r.erro || 'sem motivo informado'}. Não contou como enviado; ${depois}. Se preferir, peça pelo botão "Pedir ao Admin para verificar".`);
+        log('erro', `Integrações: o pedido automático ao Admin para ${rotulo} (incidente ${inc.id}) não chegou ao runner: ${r.erro || 'sem motivo informado'}. Não contou como enviado; ${proximoPasso(inc)}.`);
         tentaGravar(() => { gravaIncidentes(); gravaAutomatico(); }, 'os incidentes');
         return false;
       }

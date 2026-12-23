@@ -78,8 +78,13 @@ diagnóstico de leitura que já existe, trazer a proposta como `[PEDIDO]` e não
 - **Automático (desligado de fábrica):** ligado, ao **abrir** um incidente novo (não silenciado) o Web
   entrega o pedido ao Admin pelo runner (`submit` com espera de o Admin ficar livre). Limites: um pedido por
   incidente, um a cada 6 horas por agente e integração, cinco nas últimas 24 horas no total. Pedido
-  barrado por limite fica no log (nível `info`) com o motivo. Se o runner falhar, o log `erro` explica e
-  o pedido não conta como enviado (e não é repetido sozinho: use o botão manual).
+  barrado por limite fica no log (nível `info`) com o motivo. Se o runner falhar, o log `erro` diz qual dos dois casos é:
+  - **O pedido com certeza não chegou ao runner** (a conexão nem abriu, ou a reserva não foi gravada no disco):
+    não conta como enviado, e o Web tenta de novo sozinho a cada 10 minutos, até 6 tentativas, enquanto o incidente
+    estiver aberto. Não use o botão manual nesse intervalo, para o Admin não receber o mesmo pedido duas vezes;
+    use-o quando o log disser que parou de tentar.
+  - **A entrega ficou incerta** (o runner não respondeu ou a conexão caiu no meio): conta como enviado e nunca é
+    repetido sozinho. Se o Admin não recebeu, use o botão manual.
 
 **Risco aceito.** O Admin tem acesso total ao servidor, e uma frase não o restringe de verdade. Como o
 agente consegue escrever eventos falsos, com o automático ligado ele consegue fazer o Admin olhar

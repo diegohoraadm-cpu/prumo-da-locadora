@@ -78,10 +78,15 @@ Este documento.
 
 Quando o `aviso.seq` do estado aumenta, o Web manda um aviso ao celular (veja `GET /api/v1/push/docs.md`),
 com o título e até 300 caracteres do corpo; no nível crítico o aviso exige toque para sumir, e o toque leva a
-`/seguranca#saude-servidor`. O último `seq` visto fica em `/var/lib/dgclaw/web/sentinela/push.json`. Na
+`/seguranca#saude-servidor`. O último `seq` tratado fica em `/var/lib/dgclaw/web/sentinela/push.json`. Na
 primeira leitura o Web só guarda o número, sem mandar nada, para reiniciar o painel nunca disparar aviso
 velho. Se a primeira leitura é de um servidor saudável, sem aviso nenhum, a referência guardada é 0: o primeiro aviso
 depois dela (`seq` 1) já vai ao celular.
+
+O `seq` só é guardado quando o aviso chega a pelo menos um aparelho, ou quando não há aparelho inscrito. Se não chegou a
+nenhum, o Web tenta de novo depois de 1, 2, 4... minutos, até 8 tentativas (cerca de 2 horas), e registra no log quando desiste.
+Um aviso mais novo toma o lugar do que estava esperando. Se o Web cair logo depois da entrega e antes de guardar o `seq`, o
+mesmo aviso pode chegar de novo.
 
 ## Faixa e cartão
 

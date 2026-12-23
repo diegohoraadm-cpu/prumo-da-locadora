@@ -44,10 +44,10 @@ const NEGADOS: Array<[string, string, Record<string, unknown>?]> = [
   ["tail -n 5 -F", "tail -n 5 -F /tmp/x"],
   ["journalctl -fu", "journalctl -fu dgclaw-web"],
   ["journalctl --follow", "journalctl -u dgclaw-admin --follow"],
-  ["watch", "watch -n 2 prumo status"],
+  ["watch", "watch -n 2 dgclaw status"],
   ["dgclaw-card esperar", "dgclaw-card esperar c_123"],
-  ["dgclaw imagem construir", "sudo prumo imagem construir"],
-  ["dgclaw atualizar puro", "sudo prumo atualizar --ok-do-dono"],
+  ["dgclaw imagem construir", "sudo dgclaw imagem construir"],
+  ["dgclaw atualizar puro", "sudo dgclaw atualizar --ok-do-dono"],
   ["apt-get install", "apt-get install -y ffmpeg"],
   ["apt upgrade", "sudo apt upgrade"],
   ["npm ci", "cd /tmp/x && npm ci"],
@@ -74,9 +74,9 @@ const PERMITIDOS: Array<[string, string, Record<string, unknown>?]> = [
   ["timeout de 60 s", "make", { timeout: 60000 }],
   ["tail sem -f", "tail -n 50 /var/log/x.log"],
   ["journalctl -n", "journalctl -u dgclaw-admin -n 50 --no-pager"],
-  ["dgclaw atualizar --segundo-plano", "sudo prumo atualizar --ok-do-dono --segundo-plano"],
-  ["dgclaw atualizar --simular", "sudo prumo atualizar --simular"],
-  ["dgclaw atualizar --checar", "sudo prumo atualizar --checar"],
+  ["dgclaw atualizar --segundo-plano", "sudo dgclaw atualizar --ok-do-dono --segundo-plano"],
+  ["dgclaw atualizar --simular", "sudo dgclaw atualizar --simular"],
+  ["dgclaw atualizar --checar", "sudo dgclaw atualizar --checar"],
   ["dgclaw --ensaio atualizar", "dgclaw --ensaio atualizar"],
   ["dgclaw status", "dgclaw status"],
   ["dgclaw-card abrir", "dgclaw-card abrir --titulo x --monitor"],
@@ -104,23 +104,23 @@ test("run_in_background=true libera o que só demora", () => {
   }
 });
 
-test("run_in_background=true NÃO libera prumo atualizar (morre com o reinício), mas libera o install.sh, que não reinicia o Admin", () => {
-  const m = negou(rodar(bash("sudo prumo atualizar --ok-do-dono", { run_in_background: true })));
+test("run_in_background=true NÃO libera dgclaw atualizar (morre com o reinício), mas libera o install.sh, que não reinicia o Admin", () => {
+  const m = negou(rodar(bash("sudo dgclaw atualizar --ok-do-dono", { run_in_background: true })));
   assert.ok(m);
   assert.match(m, /--segundo-plano/);
   assert.equal(negou(rodar(bash("sudo ./install.sh --usuario ana", { run_in_background: true }))), null);
 });
 
-test("cada prumo atualizar da chamada é avaliado (o primeiro seguro não libera o segundo)", () => {
-  assert.ok(negou(rodar(bash("sudo prumo atualizar --checar; sudo prumo atualizar --ok-do-dono"))));
-  assert.ok(negou(rodar(bash("sudo prumo atualizar --simular && sudo prumo atualizar --ok-do-dono", { run_in_background: true }))));
-  assert.equal(negou(rodar(bash("sudo prumo atualizar --checar; sudo prumo atualizar --ok-do-dono --segundo-plano"))), null);
+test("cada dgclaw atualizar da chamada é avaliado (o primeiro seguro não libera o segundo)", () => {
+  assert.ok(negou(rodar(bash("sudo dgclaw atualizar --checar; sudo dgclaw atualizar --ok-do-dono"))));
+  assert.ok(negou(rodar(bash("sudo dgclaw atualizar --simular && sudo dgclaw atualizar --ok-do-dono", { run_in_background: true }))));
+  assert.equal(negou(rodar(bash("sudo dgclaw atualizar --checar; sudo dgclaw atualizar --ok-do-dono --segundo-plano"))), null);
 });
 
 test("dgclaw atualizar --segundo-plano não cai na regra de timeout, mas o resto da chamada continua avaliado", () => {
-  assert.equal(negou(rodar(bash("sudo prumo atualizar --ok-do-dono --segundo-plano", { timeout: 120000 }))), null);
-  assert.ok(negou(rodar(bash("sudo prumo atualizar --ok-do-dono --segundo-plano; sleep 40", { timeout: 120000 }))));
-  assert.ok(negou(rodar(bash("npm ci && sudo prumo atualizar --segundo-plano", { timeout: 120000 }))));
+  assert.equal(negou(rodar(bash("sudo dgclaw atualizar --ok-do-dono --segundo-plano", { timeout: 120000 }))), null);
+  assert.ok(negou(rodar(bash("sudo dgclaw atualizar --ok-do-dono --segundo-plano; sleep 40", { timeout: 120000 }))));
+  assert.ok(negou(rodar(bash("npm ci && sudo dgclaw atualizar --segundo-plano", { timeout: 120000 }))));
   assert.ok(negou(rodar(bash("make", { timeout: 120000 }))), "sem despacho o timeout continua valendo");
 });
 
@@ -130,7 +130,7 @@ test("card e subagente (--so-reinicio, ou agent_id): só as regras de autorrein�
     assert.equal(negou(rodar(bash(cmd, { timeout: 300000 }), so)), null, `card: ${cmd}`);
   }
   assert.equal(negou(rodar(evento("Agent", { run_in_background: false }), so)), null);
-  for (const cmd of ["sudo prumo atualizar --ok-do-dono"]) {
+  for (const cmd of ["sudo dgclaw atualizar --ok-do-dono"]) {
     assert.ok(negou(rodar(bash(cmd), so)), `card: ${cmd}`);
     assert.ok(negou(rodar(bash(cmd, { run_in_background: true }), so)), `card em segundo plano: ${cmd}`);
     assert.ok(negou(rodar(bash(cmd, {}, { agent_id: "a1" }))), `subagente: ${cmd}`);
@@ -177,8 +177,8 @@ test("--motor codex: ignora run_in_background, timeout e Agent; nega o que prend
   assert.ok(negou(r(bash("sleep 30"))));
   assert.ok(negou(r(bash("tail -f x"))));
   assert.ok(negou(r(bash("dgclaw-card esperar c1"))));
-  assert.ok(negou(r(bash("sudo prumo atualizar"))));
-  assert.equal(negou(r(bash("sudo prumo atualizar --segundo-plano"))), null);
+  assert.ok(negou(r(bash("sudo dgclaw atualizar"))));
+  assert.equal(negou(r(bash("sudo dgclaw atualizar --segundo-plano"))), null);
   assert.equal(negou(r(bash("make", { timeout: 300000 }))), null);
   assert.equal(negou(r(evento("Agent", { run_in_background: false }))), null);
 });
@@ -188,7 +188,7 @@ test("--motor codex: sem a variável (ou com valor estranho) o hook não age; DG
   assert.equal(negou(rodar(bash("sleep 90"), ["--motor", "codex"], { DGCLAW_TRAVA_CONVERSA: "0" })), null);
   const card = (e: string) => rodar(e, ["--motor", "codex"], { DGCLAW_TRAVA_CONVERSA: "reinicio" });
   assert.equal(negou(card(bash("sleep 90"))), null);
-  assert.ok(negou(card(bash("sudo prumo atualizar"))));
+  assert.ok(negou(card(bash("sudo dgclaw atualizar"))));
 });
 
 test("os motivos trazem um dgclaw-card abrir completo: --pedido-arquivo de arquivo único na pasta privada, sem heredoc nem /tmp, --espera-turno 0", () => {
@@ -237,7 +237,7 @@ test("systemctl: verbo e unidade são comparados no mesmo comando, com o valor e
 });
 
 test("a exceção do timeout do despacho só vale se ele for o único comando da chamada", () => {
-  const d = "sudo prumo atualizar --ok-do-dono --segundo-plano";
+  const d = "sudo dgclaw atualizar --ok-do-dono --segundo-plano";
   assert.equal(negou(rodar(bash(d, { timeout: 300000 }))), null);
   assert.equal(negou(rodar(bash(`cd /tmp && ${d}`, { timeout: 300000 }))), null, "um cd antes não conta");
   assert.ok(negou(rodar(bash(`${d} && make all`, { timeout: 300000 }))), "composto com make");
@@ -291,7 +291,7 @@ test("dgclaw-card esperar: a negativa orienta estado, ler e monitor do card exis
 });
 
 test("a atualização real com --segundo-plano só passa na conversa principal; card e subagente ficam com consulta e simulação", () => {
-  const real = "sudo prumo atualizar --ok-do-dono --segundo-plano";
+  const real = "sudo dgclaw atualizar --ok-do-dono --segundo-plano";
   assert.equal(negou(rodar(bash(real))), null, "principal");
   for (const [rotulo, e] of [
     ["card", rodar(bash(real), ["--so-reinicio"])],
@@ -301,14 +301,14 @@ test("a atualização real com --segundo-plano só passa na conversa principal; 
     const m = negou(e) ?? "";
     assert.match(m, /devolva esta etapa à conversa principal/, rotulo);
   }
-  for (const ok of ["sudo prumo atualizar --checar", "sudo prumo atualizar --simular --segundo-plano", "dgclaw atualizar --parecer", "dgclaw atualizar --aviso"]) {
+  for (const ok of ["sudo dgclaw atualizar --checar", "sudo dgclaw atualizar --simular --segundo-plano", "dgclaw atualizar --parecer", "dgclaw atualizar --aviso"]) {
     assert.equal(negou(rodar(bash(ok), ["--so-reinicio"])), null, ok);
   }
 });
 
 test("Monitor: o comando passa só pelas regras de autorreinício, nos dois modos", () => {
   for (const args of [[], ["--so-reinicio"]]) {
-    assert.ok(negou(rodar(evento("Monitor", { command: "sudo prumo atualizar --ok-do-dono", description: "x", timeout_ms: 5000 }), args)), "atualizar");
+    assert.ok(negou(rodar(evento("Monitor", { command: "sudo dgclaw atualizar --ok-do-dono", description: "x", timeout_ms: 5000 }), args)), "atualizar");
     assert.ok(negou(rodar(evento("Monitor", { command: "systemctl restart dgclaw-admin" }), args)), "systemctl");
     assert.equal(negou(rodar(evento("Monitor", { command: "./install.sh --usuario ana" }), args)), null, "install.sh não reinicia o Admin");
     assert.equal(negou(rodar(evento("Monitor", { command: "tail -f /var/log/x.log" }), args)), null, "acompanhar log é o uso legítimo");
@@ -323,7 +323,7 @@ test("comandos depois de then/do/else/elif/if/while/until/! são reconhecidos, n
     "while ! test -f /x; do systemctl stop dgclaw-admin; done",
     "if false; then :; elif true; then systemctl kill dgclaw-admin; fi",
     "! systemctl restart dgclaw-admin",
-    "if true\nthen\n  sudo prumo atualizar --ok-do-dono\nfi",
+    "if true\nthen\n  sudo dgclaw atualizar --ok-do-dono\nfi",
   ];
   for (const cmd of cmds) {
     assert.ok(negou(rodar(bash(cmd))), `principal: ${cmd}`);
@@ -333,7 +333,7 @@ test("comandos depois de then/do/else/elif/if/while/until/! são reconhecidos, n
 });
 
 test("-h é ajuda, como na CLI: nunca recebe orientação de operação real", () => {
-  for (const cmd of ["dgclaw atualizar -h", "sudo prumo atualizar --ok-do-dono -h", "./install.sh -h", "dgclaw restaurar -h"]) {
+  for (const cmd of ["dgclaw atualizar -h", "sudo dgclaw atualizar --ok-do-dono -h", "./install.sh -h", "dgclaw restaurar -h"]) {
     assert.equal(negou(rodar(bash(cmd))), null, `principal: ${cmd}`);
     assert.equal(negou(rodar(bash(cmd), ["--so-reinicio"])), null, `card: ${cmd}`);
   }
@@ -341,7 +341,7 @@ test("-h é ajuda, como na CLI: nunca recebe orientação de operação real", (
 
 test("dgclaw restaurar real: negado na principal, no card e no subagente, sem receita, inclusive por systemd-run; simulação livre", () => {
   const reais = [
-    "sudo prumo restaurar /var/backups/dgclaw/20261018-093000-manual",
+    "sudo dgclaw restaurar /var/backups/dgclaw/20261018-093000-manual",
     "dgclaw --mesmo-assim restaurar /x",
     "sudo systemd-run --unit=dgclaw-restaurar-x --collect /usr/local/bin/dgclaw restaurar /var/backups/dgclaw/b",
     "sudo systemd-run --collect $(command -v dgclaw) restaurar /x",
@@ -359,7 +359,7 @@ test("dgclaw restaurar real: negado na principal, no card e no subagente, sem re
       assert.doesNotMatch(m, /systemd-run|sudo dgclaw restaurar \S+ (?!--simular)/, `${rotulo}: sem receita real na mensagem`);
     }
   }
-  for (const ok of ["sudo prumo restaurar /x --simular", "dgclaw restaurar --ensaio /x", "dgclaw --ensaio restaurar /x", "dgclaw -h restaurar", "dgclaw --simular restaurar /x", "dgclaw restaurar --ajuda", "dgclaw backup listar", "echo prumo restaurar"]) {
+  for (const ok of ["sudo dgclaw restaurar /x --simular", "dgclaw restaurar --ensaio /x", "dgclaw --ensaio restaurar /x", "dgclaw -h restaurar", "dgclaw --simular restaurar /x", "dgclaw restaurar --ajuda", "dgclaw backup listar", "echo dgclaw restaurar"]) {
     assert.equal(negou(rodar(bash(ok))), null, ok);
     assert.equal(negou(rodar(bash(ok), ["--so-reinicio"])), null, `card: ${ok}`);
   }
@@ -380,28 +380,28 @@ test("dgclaw-card esperar: a regra vem antes do timeout, e a mensagem só fala d
 
 test("espaço dentro de aspas ou escapado não vira argumento: a pasta 'a --simular b' não faz a restauração virar simulação", () => {
   for (const cmd of [
-    'sudo prumo restaurar "/var/backups/a --simular b"',
-    "sudo prumo restaurar '/var/backups/a --simular b'",
-    "sudo prumo restaurar /var/backups/a\\ --simular\\ b",
-    'sudo prumo atualizar --ok-do-dono "/x/a --simular b"',
-    'sudo prumo atualizar --ok-do-dono --segundo-plano "a --simular b"',
+    'sudo dgclaw restaurar "/var/backups/a --simular b"',
+    "sudo dgclaw restaurar '/var/backups/a --simular b'",
+    "sudo dgclaw restaurar /var/backups/a\\ --simular\\ b",
+    'sudo dgclaw atualizar --ok-do-dono "/x/a --simular b"',
+    'sudo dgclaw atualizar --ok-do-dono --segundo-plano "a --simular b"',
   ]) {
     const principal = negou(rodar(bash(cmd)));
     assert.ok(principal || cmd.includes("--segundo-plano"), `principal: ${cmd}`);
     assert.ok(negou(rodar(bash(cmd), ["--so-reinicio"])), `card: ${cmd}`);
   }
   // a opção como argumento próprio continua valendo
-  for (const cmd of ['sudo prumo restaurar "/var/backups/a b" --simular', "sudo prumo atualizar --simular '/x y'"]) {
+  for (const cmd of ['sudo dgclaw restaurar "/var/backups/a b" --simular', "sudo dgclaw atualizar --simular '/x y'"]) {
     assert.equal(negou(rodar(bash(cmd), ["--so-reinicio"])), null, cmd);
   }
 });
 
 test("continuação de linha (barra + quebra) é juntada antes de classificar, nas duas grafias", () => {
-  assert.equal(negou(rodar(bash("sudo prumo atualizar \\\n  --simular"), ["--so-reinicio"])), null, "quebra entre os argumentos");
-  assert.equal(negou(rodar(bash("sudo prumo atualizar --sim\\\nular"), ["--so-reinicio"])), null, "quebra no meio da opção");
-  assert.equal(negou(rodar(bash("sudo prumo restaurar /x \\\n --simular"))), null);
-  assert.equal(negou(rodar(bash("sudo prumo atualizar \\\r\n  --checar"))), null, "com CRLF");
-  assert.ok(negou(rodar(bash("sudo prumo atualizar \\\n --ok-do-dono"))), "a real continua negada");
+  assert.equal(negou(rodar(bash("sudo dgclaw atualizar \\\n  --simular"), ["--so-reinicio"])), null, "quebra entre os argumentos");
+  assert.equal(negou(rodar(bash("sudo dgclaw atualizar --sim\\\nular"), ["--so-reinicio"])), null, "quebra no meio da opção");
+  assert.equal(negou(rodar(bash("sudo dgclaw restaurar /x \\\n --simular"))), null);
+  assert.equal(negou(rodar(bash("sudo dgclaw atualizar \\\r\n  --checar"))), null, "com CRLF");
+  assert.ok(negou(rodar(bash("sudo dgclaw atualizar \\\n --ok-do-dono"))), "a real continua negada");
   assert.ok(negou(rodar(bash("sudo systemctl restart \\\n dgclaw-admin"))));
 });
 
@@ -425,7 +425,7 @@ test("regex sem retrocesso: entradas adversariais grandes são decididas rápido
     assert.ok(Date.now() - ini < 2500, `${rotulo}: ${Date.now() - ini} ms`);
   }
   // o limite de tamanho: o que passa de 10 000 caracteres não é avaliado, mas o começo continua valendo
-  assert.ok(negou(rodar(bash("sudo prumo atualizar --ok-do-dono; " + "x".repeat(20000)))));
+  assert.ok(negou(rodar(bash("sudo dgclaw atualizar --ok-do-dono; " + "x".repeat(20000)))));
   // as regras de token continuam certas
   assert.ok(negou(rodar(bash("npm --prefix runner ci"))));
   assert.ok(negou(rodar(bash("npm --silent run build"))));
@@ -444,3 +444,14 @@ test("comando acima do limite é recusado em qualquer sessão; no limite exato s
     assert.equal(negou(rodar(bash(com(10000)), args)), null, "10.000 caracteres segue como hoje");
   }
 });
+
+// O atalho `prumo` (install.sh, criar_atalho_prumo) é o mesmo programa: a trava vale igual para os dois nomes.
+for (const nome of ["dgclaw", "prumo"]) {
+  test(`o comando ${nome} é reconhecido nas travas de atualizar, restaurar e construir a imagem`, () => {
+    for (const cmd of [`sudo ${nome} atualizar --ok-do-dono`, `sudo ${nome} restaurar /var/backups/dgclaw/x`, `sudo ${nome} imagem construir`]) {
+      assert.ok(negou(rodar(bash(cmd))), cmd);
+    }
+    assert.equal(negou(rodar(bash(`sudo ${nome} atualizar --simular`))), null, "simular passa");
+    assert.equal(negou(rodar(bash(`sudo ${nome} atualizar --ok-do-dono --segundo-plano`))), null, "segundo plano passa");
+  });
+}

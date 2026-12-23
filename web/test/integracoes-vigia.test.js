@@ -305,13 +305,19 @@ test('automático: queda entre as duas gravações da reserva não perde o pedid
     fs.writeFileSync(arq('automatico.json'), '{quebrado');
     t.criar();
     assert.ok(le('incidentes.json').incidentes[0].pedidoAutomaticoEm);
-    // pedido antigo cujo envio já foi limpo da lista continua como enviado
+    // entre o sexto e o sétimo dia o par ainda estaria na lista: sem ele, o pedido não saiu
     const inc = le('incidentes.json');
+    inc.incidentes[0].pedidoAutomaticoEm = iso(T0 - 6.5 * D);
+    fs.writeFileSync(arq('incidentes.json'), JSON.stringify(inc));
+    fs.writeFileSync(arq('automatico.json'), JSON.stringify({ ...completo, envios: [] }));
+    await t.criar().reavaliar(T0);
+    assert.equal(t.runner.chamadas.length, 3, 'reserva de 6 dias e meio pela metade: o pedido sai');
+    // pedido antigo cujo envio já foi limpo da lista continua como enviado
     inc.incidentes[0].pedidoAutomaticoEm = iso(T0 - 8 * D);
     fs.writeFileSync(arq('incidentes.json'), JSON.stringify(inc));
     fs.writeFileSync(arq('automatico.json'), JSON.stringify({ ...completo, envios: [] }));
     await t.criar().reavaliar(T0 + 60 * M);
-    assert.equal(t.runner.chamadas.length, 2, 'não reenvia o antigo');
+    assert.equal(t.runner.chamadas.length, 3, 'não reenvia o antigo');
   } finally { t.limpa(); }
 });
 

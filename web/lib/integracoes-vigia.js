@@ -164,7 +164,7 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
     const agoraMs = relogio();
     for (const inc of incidentes) {
       const em = Date.parse(inc.pedidoAutomaticoEm);
-      if (!Number.isFinite(em) || agoraMs - em >= SETE_DIAS_MS - DIA_MS) continue;
+      if (!Number.isFinite(em) || agoraMs - em >= SETE_DIAS_MS) continue;
       if (automatico.envios.some((e) => e.em === inc.pedidoAutomaticoEm && e.agente === inc.agente && e.integracao === inc.integracao)) continue;
       inc.pedidoAutomaticoEm = null;
       inc.semEnvio = Math.max(1, inc.semEnvio);

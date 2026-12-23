@@ -562,7 +562,7 @@ touch "$STUB_ESTADO/update-sem-suporte"
 dgclaw agente reparar a4 >"$TMP/rep.txt" 2>&1
 igual "o reparar continua e termina com 0" "0" "$?"
 afirma "avisa em portugues que o valor entra na proxima recriacao" grep -q 'proxima vez que o agente for recriado' "$TMP/rep.txt"
-nega "e nao manda recriar na mao" grep -q 'dgclaw agente recriar' "$TMP/rep.txt"
+nega "e nao manda recriar na mao" grep -q '\(dgclaw\|prumo\) agente recriar' "$TMP/rep.txt"
 rm -f "$STUB_ESTADO/update-sem-suporte"
 touch "$STUB_ESTADO/update-sem-swap"
 echo "2147483648 100000 100000 1024" >"$STUB_ESTADO/lim-dgclaw-a4"

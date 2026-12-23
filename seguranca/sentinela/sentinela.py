@@ -101,7 +101,7 @@ def caminhos():
         "reserva": P("var/lib/dgclaw/reserva/balao.bin"), "dir_reserva": P("var/lib/dgclaw/reserva"),
         "log": P("var/log/dgclaw/sentinela.log"), "faxina": os.path.join(AQUI, "faxina.json"),
         "comandos_teste": P("var/lib/dgclaw/sentinela/comandos-teste.log"),
-        "dir_parados": P("var/lib/dgclaw/sentinela/parados"),
+        "dir_parados": P("var/lib/dgclaw/sentinela/parados"), "atualizando": P("var/lib/dgclaw/atualizando"), "proc": P("proc"),
     }
 
 
@@ -1000,6 +1000,24 @@ def motivo_container(ag):
     return "container parado"
 
 
+def atualizacao_em_andamento():
+    """O `prumo atualizar` recria os containers um a um: nesse intervalo o agente fora do ar é esperado, não é queda. A marca é
+    dele (lib/atualizar.sh) e só vale com menos de 2 h e se o pid gravado ainda for um `atualizar` (a mesma regra de bin/dgclaw-sentinela)."""
+    c = caminhos()
+    try:
+        fd = os.open(c["atualizando"], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, encoding="ascii", errors="replace") as f:
+            st = os.fstat(f.fileno())
+            pid = f.read(20).strip()
+        if not stat.S_ISREG(st.st_mode) or not 0 <= time.time() - st.st_mtime < 7200 or not re.fullmatch(r"[0-9]{1,10}", pid):
+            return False
+        with open(os.path.join(c["proc"], pid, "cmdline"), "rb") as f:
+            linha = f.read(4096).replace(b"\0", b" ")
+    except OSError:
+        return False
+    return re.search(rb"dgclaw.* atualizar", linha) is not None
+
+
 def parado_pelo_dono(ag):
     """Marcador gravado por `prumo agente parar` E container fora do ar. O marcador guarda o StartedAt da execução que o dono
     parou: se o container já subiu de novo por outro caminho (StartedAt diferente), o marcador é de outra vida e é apagado,
@@ -1755,6 +1773,9 @@ def _rodada(cfg, problemas, discos, reserva_liberada):
     except Exception as e:  # noqa: BLE001
         ev(f"a consulta aos agentes falhou ({type(e).__name__}: {e}); tratei como sem resposta.")
         respostas = {}
+    atualizando = atualizacao_em_andamento()
+    if atualizando:
+        ev("atualização em andamento: agente sem resposta nesta rodada não conta como queda.")
     for ag in agentes:
         try:
             slug = ag["slug"]
@@ -1778,6 +1799,8 @@ def _rodada(cfg, problemas, discos, reserva_liberada):
                     ev(f"agente {slug} voltou a responder.")
                 if s["estado"] in ("caido", "desconhecido", "parado"):
                     s["estado"], s["desde"], s["motivo"] = "ok", None, ""
+            elif atualizando:
+                s["falhas"] = 0
             else:
                 s["falhas"] += 1
                 if s["falhas"] >= cfg["AGENTE_CAIDO_RODADAS"] and s["estado"] != "caido" and restante() < RESERVA_COMANDOS_S:
@@ -1787,7 +1810,7 @@ def _rodada(cfg, problemas, discos, reserva_liberada):
                     s["motivo"] = motivo_container(ag)
                     mudancas.append(("caiu", slug))
                     ev(f"agente {slug} fora do ar: {s['motivo']}.")
-            confere_canal = rodada_canal and s["estado"] not in ("caido", "parado")
+            confere_canal = rodada_canal and not atualizando and s["estado"] not in ("caido", "parado")
             if confere_canal and restante() < 20:
                 if not canal_sem_tempo:
                     ev("sobrou menos de 20 s da rodada: pulei as verificações do canal do WhatsApp que faltavam; o estado do canal ficou como estava.")

@@ -181,10 +181,10 @@ class Host(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             sl.main(["--casa", casa, "--slug", "ana", "--plugins", "agenda"])
         self.assertIn("prumo agente reiniciar ana", buf.getvalue())
-        self.assertIn("dgclaw agente iniciar ana", buf.getvalue())
+        self.assertIn("prumo agente iniciar ana", buf.getvalue())
         # o agente que estava parado durante o atualizar tem instrucao propria, distinta dos outros dois casos
         self.assertIn("estava desligado quando voce rodou prumo atualizar", buf.getvalue())
-        self.assertIn("dgclaw agente iniciar ana e depois prumo agente recriar ana", buf.getvalue())
+        self.assertIn("prumo agente iniciar ana e depois prumo agente recriar ana", buf.getvalue())
         self.assertIn("sem --forcar", buf.getvalue())
         self.assertIn("nao ha nada a fazer", buf.getvalue())
         self.assertIn("se ele estiver desligado e ja foi atualizado, rode: prumo agente iniciar ana", buf.getvalue())

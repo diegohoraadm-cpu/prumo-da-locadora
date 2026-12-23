@@ -1765,6 +1765,38 @@ def caso_112e_d_resposta_cortada_de_um_canal_nao_corta_os_outros():
     tg.parar()
 
 
+def caso_atualizacao_em_andamento_nao_e_queda():
+    print("atualização em andamento: agente fora do ar não vira queda; marca velha, de outro processo ou ausente não esconde nada")
+    fora = {"disco": [disco(10)], "ram": ram(10), "runners": {"luna": "falha"}, "podman": {"inspect": {"luna": "exited"}}}
+    for nome, cmdline, idade, esconde in (
+        ("válida", "bash\0/usr/local/bin/dgclaw\0atualizar\0--ok-do-dono\0", 60, True),
+        ("com mais de 2 h", "bash\0/usr/local/bin/dgclaw\0atualizar\0", 7300, False),
+        ("de outro processo", "sleep\0600\0", 60, False),
+        ("de processo que já morreu", None, 60, False),
+    ):
+        tg = Gravador()
+        c = Cenario(tg=tg)
+        c.agentes("luna")
+        c.falso(fora)
+        c.escreve("var/lib/dgclaw/atualizando", "4242\n")
+        marca = os.path.join(c.raiz, "var/lib/dgclaw/atualizando")
+        os.utime(marca, (time.time() - idade,) * 2)
+        if cmdline is not None:
+            c.escreve("proc/4242/cmdline", cmdline)
+        for _ in range(3):
+            c.rodar()
+        caiu = c.painel()["agentes"][0]["estado"] == "caido"
+        confere(caiu != esconde and bool(c.textos_tg()) != esconde, f"marca {nome}: " + ("sem aviso de queda" if esconde else "a queda alarma"))
+        if esconde:
+            os.unlink(marca)
+            c.rodar()
+            confere(c.painel()["agentes"][0]["estado"] != "caido", "terminada a atualização, a contagem recomeça do zero")
+            c.rodar()
+            confere(c.painel()["agentes"][0]["estado"] == "caido", "agente que não voltou depois dela é dado como caído")
+        c.limpar()
+        tg.parar()
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     for nome, fn in sorted(globals().items()):

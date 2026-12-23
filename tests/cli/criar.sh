@@ -232,7 +232,7 @@ printf '{quebrado' >"$RJC"
 criar_agente cida --nome "Cida"; rc=$?
 igual "runner.json invalido num agente existente: o criar sai com 78" "78" "$rc"
 afirma "orienta religar com agente iniciar" grep -qE "(dgclaw|prumo) agente iniciar cida" "$TMP/saida.txt"
-nega "nao manda rodar criar de novo" grep -qE "Para continuar de onde parou|e rode de novo: dgclaw agente criar" "$TMP/saida.txt"
+nega "nao manda rodar criar de novo" grep -qE "Para continuar de onde parou|e rode de novo: (dgclaw|prumo) agente criar" "$TMP/saida.txt"
 # JSON que o jq aceita e o runner (JSON.parse) recusa: mesmo tratamento, arquivo intacto byte a byte.
 for ruim in '01' 'NaN'; do
     printf '{"config":{},"x": %s}' "$ruim" >"$RJC"; cp "$RJC" "$TMP/rj-ruim.json"

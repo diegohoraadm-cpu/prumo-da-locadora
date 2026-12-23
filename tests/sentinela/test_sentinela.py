@@ -1733,7 +1733,7 @@ def caso_111_alerta_mede_os_backups():
     tg = Gravador()
     c = Cenario(tg=tg)
     os.makedirs(c.raiz + "/var/backups/dgclaw")
-    c.falso({"disco": [disco(80)], "ram": ram(10), "pastas": {c.raiz + "/var/backups": 9 * 1024 ** 3}})
+    c.falso({"disco": [disco(88)], "ram": ram(10), "pastas": {c.raiz + "/var/backups": 9 * 1024 ** 3}})
     c.rodar()
     textos = "\n".join(c.textos_tg())
     confere(re.search(r"/var/backups: 9(,0)? GB \(os backups do Prumo da Locadora\)", textos) is not None, f"o aviso mostra a pasta dos backups ({textos[:300]})")

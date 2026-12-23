@@ -224,14 +224,14 @@ RJC="$LIB/agentes/cida/runner/runner.json"
 mv "$RJC" "$TMP/runner-cida-guardado.json" && ln -s "$TMP/runner-cida-guardado.json" "$RJC"
 criar_agente cida --nome "Cida"
 nega "criar de novo com runner.json em link nao sai com 0" test "$?" = 0
-afirma "manda restaurar e religar com agente iniciar" grep -q "dgclaw agente iniciar cida" "$TMP/saida.txt"
+afirma "manda restaurar e religar com agente iniciar" grep -qE "(dgclaw|prumo) agente iniciar cida" "$TMP/saida.txt"
 nega "nao sugere criar de novo" grep -qE "Para continuar de onde parou|rode de novo" "$TMP/saida.txt"
 rm "$RJC" && mv "$TMP/runner-cida-guardado.json" "$RJC"
 # runner.json existente com JSON invalido: mesma orientacao (saida 78, sem a dica generica de repetir o criar).
 printf '{quebrado' >"$RJC"
 criar_agente cida --nome "Cida"; rc=$?
 igual "runner.json invalido num agente existente: o criar sai com 78" "78" "$rc"
-afirma "orienta religar com agente iniciar" grep -q "dgclaw agente iniciar cida" "$TMP/saida.txt"
+afirma "orienta religar com agente iniciar" grep -qE "(dgclaw|prumo) agente iniciar cida" "$TMP/saida.txt"
 nega "nao manda rodar criar de novo" grep -qE "Para continuar de onde parou|e rode de novo: dgclaw agente criar" "$TMP/saida.txt"
 # JSON que o jq aceita e o runner (JSON.parse) recusa: mesmo tratamento, arquivo intacto byte a byte.
 for ruim in '01' 'NaN'; do

@@ -252,8 +252,8 @@ Atualizar o Prumo da Locadora
                                 Exige parecer 'segura' para a mesma versao; parecer 'arriscada' bloqueia
         --apesar-do-alerta      com --ok-do-dono: instala mesmo com parecer 'arriscada'. So quando o dono, depois de
                                 ouvir o alerta, pedir explicitamente
-        --exigir-assinatura     recusa a atualizacao se esta instalacao ainda nao tem a chave de assinatura (use com --chave-assinatura)
-        --chave-assinatura <arquivo>  entrega de fora o allowed_signers do projeto (sem depender do repositorio)
+        --exigir-assinatura     nao use por enquanto: as versoes ainda nao sao assinadas (docs/ASSINATURA.md) e ele recusa toda atualizacao
+        --chave-assinatura <arquivo>  so para o dia em que as versoes forem assinadas
         --segundo-plano         roda solto do terminal (recomendado para o Admin) e deixa o log em /var/log/dgclaw/
       Exemplo:  sudo prumo atualizar --simular
   dgclaw atualizar --checar              confere agora se saiu versao nova (so le o GitHub; nao baixa nem instala)
@@ -3146,19 +3146,19 @@ _boot_recusa_global() {
     BOOT_RECUSA_MSG=""; BOOT_RECUSA_FIX=""
     if [ -e "$ind" ] || [ -L "$ind" ]; then
         BOOT_RECUSA_MSG="o corte de emergencia esta marcado ($ind, gravado pelo corte antes de efetivar); nenhum agente foi ligado. Depois de um reinicio o corte de rede some e o servidor fica exposto: religar agentes agora desfaria a decisao de cortar."
-        BOOT_RECUSA_FIX="resolva o corte (sudo dgclaw emergencia preparar e depois cortar de novo ou religar; veja docs/BOTAO-DE-EMERGENCIA.md) e entao rode: sudo dgclaw agente ligar-parados. Enquanto o corte estiver marcado isso se repete a cada reinicio."
+        BOOT_RECUSA_FIX="resolva o corte (sudo prumo emergencia preparar e depois cortar de novo ou religar; veja docs/BOTAO-DE-EMERGENCIA.md) e entao rode: sudo prumo agente ligar-parados. Enquanto o corte estiver marcado isso se repete a cada reinicio."
         return 0
     fi
     if ! corte_dirs="$(_emergencia_estado_dirs)"; then
         BOOT_RECUSA_MSG="nao consegui ler o ESTADO_DIR de $DG_ETC/emergencia.conf, entao nao sei onde o marcador do corte de emergencia fica. Nenhum agente foi ligado, por seguranca."
-        BOOT_RECUSA_FIX="corrija a linha ESTADO_DIR do arquivo (caminho absoluto, sem espacos) ou apague a linha para usar o padrao, e rode: sudo dgclaw agente ligar-parados"
+        BOOT_RECUSA_FIX="corrija a linha ESTADO_DIR do arquivo (caminho absoluto, sem espacos) ou apague a linha para usar o padrao, e rode: sudo prumo agente ligar-parados"
         return 0
     fi
     while IFS= read -r d; do
         [ -n "$d" ] || continue
         if [ -e "$d/cortado" ] || [ -L "$d/cortado" ]; then
             BOOT_RECUSA_MSG="o corte de emergencia esta marcado ($d/cortado); nenhum agente foi ligado. Depois de um reinicio o corte de rede some e o servidor fica exposto: religar agentes agora desfaria a decisao de cortar."
-            BOOT_RECUSA_FIX="resolva o corte (sudo dgclaw emergencia preparar e depois cortar de novo ou religar; veja docs/BOTAO-DE-EMERGENCIA.md) e entao rode: sudo dgclaw agente ligar-parados. Enquanto o corte estiver marcado isso se repete a cada reinicio."
+            BOOT_RECUSA_FIX="resolva o corte (sudo prumo emergencia preparar e depois cortar de novo ou religar; veja docs/BOTAO-DE-EMERGENCIA.md) e entao rode: sudo prumo agente ligar-parados. Enquanto o corte estiver marcado isso se repete a cada reinicio."
             return 0
         fi
     done <<<"$corte_dirs"
@@ -3167,7 +3167,7 @@ _boot_recusa_global() {
         [ -e "$reg" ] || [ -L "$reg" ] || continue
         # O registro nao e aberto aqui: so o caminho entra na mensagem.
         BOOT_RECUSA_MSG="ha uma restauracao de backup interrompida (registro $reg); nenhum agente foi ligado, porque os dados deles podem estar pela metade."
-        BOOT_RECUSA_FIX="termine a restauracao com: sudo dgclaw restaurar <pasta do backup> (veja as pastas com: sudo dgclaw backup listar) e entao rode: sudo dgclaw agente ligar-parados"
+        BOOT_RECUSA_FIX="termine a restauracao com: sudo prumo restaurar <pasta do backup> (veja as pastas com: sudo prumo backup listar) e entao rode: sudo prumo agente ligar-parados"
         return 0
     done
     return 1
@@ -3232,7 +3232,7 @@ _boot_marca_parado() {
     fi
     marca="$(head -c 100 "$arq" 2>/dev/null | head -n 1 | tr -cd '[:print:]')" || marca=""
     if [ -z "$marca" ]; then
-        BOOT_MARCA_MSG="parado por voce (dgclaw agente parar)"; BOOT_MARCA_DUVIDA=0
+        BOOT_MARCA_MSG="parado por voce (prumo agente parar)"; BOOT_MARCA_DUVIDA=0
         return 0
     fi
     ultimo="$(podman inspect -f '{{.State.StartedAt}}' "$c" 2>/dev/null | head -n 1 | tr -cd '[:print:]' | head -c 100)" || ultimo=""
@@ -3245,7 +3245,7 @@ _boot_marca_parado() {
         return 0
     fi
     if [ "$marca" = "$ultimo" ]; then
-        BOOT_MARCA_MSG="parado por voce (dgclaw agente parar)"; BOOT_MARCA_DUVIDA=0
+        BOOT_MARCA_MSG="parado por voce (prumo agente parar)"; BOOT_MARCA_DUVIDA=0
         return 0
     fi
     ep="$(date -d "${BASH_REMATCH[1]} ${BASH_REMATCH[2]} ${BASH_REMATCH[4]}" +%s 2>/dev/null)" || ep=""

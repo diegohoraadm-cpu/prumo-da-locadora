@@ -465,7 +465,7 @@ nega "etapa interna do reparo falhou: o recriar sai com erro" test "$rc_rep" -eq
 nega "e nao anuncia 'recriado com a imagem atual'" grep -q 'recriado com a imagem atual' "$TMP/rec.txt"
 afirma "a falha simulada aparece na saida" grep -q 'falha simulada' "$TMP/rec.txt"
 nega "a falha nao liga os timers (nenhum enable --now)" grep -q 'enable --now' "$STUB_LOG"
-afirma "a mensagem diz que as rotinas ficaram desligadas e como religar" grep -q 'ficaram DESLIGADAS.*dgclaw agente reparar rita' "$TMP/rec.txt"
+afirma "a mensagem diz que as rotinas ficaram desligadas e como religar" grep -q 'ficaram DESLIGADAS.*prumo agente reparar rita' "$TMP/rec.txt"
 
 # 21) controle positivo: com o reparo bem-sucedido, o recriar liga os timers (enable --now)
 echo imagem-v29 >"$STUB_ESTADO/imagem-id"

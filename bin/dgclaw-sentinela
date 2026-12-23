@@ -177,6 +177,8 @@ while IFS=$'\t' read -r SLUG NOME URL H TD PROV COFRE; do
         turno) acao="$(jq -r 'if .recomendacao == "reiniciar" then "reiniciar" else "" end' <<<"$TURNO")" ;;
         *) acao="" ;;
     esac
+    # Corte de emergencia ou agente reprovado no isolamento: so avisa, nao mexe.
+    if [ -n "$acao" ] && nao_ligar; then log "$SLUG: '$prob'; sem reparo automatico (corte de emergencia ou bloqueio de isolamento)"; acao=""; fi
     if [ -n "$acao" ]; then
         log "$SLUG: '$prob'; tentando uma vez: prumo agente $acao $SLUG"
         dgclaw agente "$acao" "$SLUG" >>"$LOGF" 2>&1

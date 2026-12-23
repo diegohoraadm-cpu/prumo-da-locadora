@@ -336,7 +336,7 @@ esperado desta versão, não é defeito; diga isso ao dono antes de qualquer out
 dela. Os agentes antigos não guardam a lista do que veio de fábrica, então essa conferência não tem
 como rodar e a troca para. Enquanto a caixa não é trocada, o agente segue funcionando na versão
 anterior. A casa, a memória, o cofre e as conversas não são tocados. Na parte da instalação que a
-atualização roda, antes do FALHOU, a tela já mostrou o "AVISO DA VERSÃO 1.0.5" com o nome dos agentes
+atualização roda, antes do FALHOU, a tela já mostrou o "AVISO DESTA ATUALIZAÇÃO" com o nome dos agentes
 e o comando de cada um; o item da 1.0.5 no `CHANGELOG.md` diz o mesmo.
 
 **Para cada agente da lista FALHOU, um de cada vez, com o "posso?":**

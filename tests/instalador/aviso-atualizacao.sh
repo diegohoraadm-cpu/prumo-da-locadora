@@ -115,6 +115,10 @@ caso_sentinela_dos_agentes_instala_e_liga_o_timer() {
     afirma "o timer foi ligado" tem "$STUB_LOG" "systemctl enable dgclaw-sentinela-agentes.timer"
     nega "sem Persistent (o timer nao tem OnCalendar)" tem "$u/dgclaw-sentinela-agentes.timer" "Persistent"
     nega "o timer nunca e reiniciado (o atualizar roda este instalador)" tem "$STUB_LOG" "systemctl restart dgclaw-sentinela-agentes.timer"
+    local un
+    for un in dgclaw-sentinela-agentes dgclaw-agentes dgclaw-agentes-conferir; do
+        afirma "$un.service nao roda se o codigo voltar para antes da 1.1.0" tem "$u/$un.service" "ConditionPathExists=/opt/dgclaw/app/seguranca/sentinela/sentinela.py"
+    done
     afirma "a unidade sem -agentes e a da sentinela do servidor" tem "$u/dgclaw-sentinela.service" "seguranca/sentinela/sentinela.py rodar"
     limpar_cenario
 }

@@ -163,18 +163,18 @@ interface EntradaBash { command?: unknown; timeout?: unknown }
 // Devolve a negativa e se algum atualizar foi despachado com --segundo-plano.
 function avaliarReinicio(cmd: string, completo: boolean): { negativa: Negativa | null; despachado: boolean } {
   let despachado = false;
-  const atualizar = cmdRe(/dgclaw\s+(?:-\S+\s+)*atualizar\b.*/);
+  const atualizar = cmdRe(/(?:dgclaw|prumo)\s+(?:-\S+\s+)*atualizar\b.*/);
   for (const x of comandosDe(cmd)) {
     const m = atualizar.exec(x);
     if (!m) continue;
     if (!SEGUROS_ATUALIZAR.test(m[0])) {
-      return { despachado, negativa: { regra: "atualizar", motivo: "O prumo atualizar reinicia você no meio do comando, então não pode rodar em primeiro plano nem em segundo plano do Bash. Avise o dono de que a conversa volta em instantes e rode: sudo prumo atualizar <opções> --segundo-plano. Confira o resultado depois." } };
+      return { despachado, negativa: { regra: "atualizar", motivo: "O prumo atualizar reinicia você no meio do comando, então não pode rodar em primeiro plano nem em segundo plano do Bash. Avise o dono de que a conversa volta em instantes e rode: sudo dgclaw atualizar <opções> --segundo-plano. Confira o resultado depois." } };
     }
     if (/(^|\s)--segundo-plano(\s|$)/.test(m[0])) {
       // A atualização de verdade derruba a sessão que a dispara: só a conversa principal a despacha. Card e subagente
       // ficam com consulta e simulação.
       if (!completo && !SO_CONSULTA.test(m[0])) {
-        return { despachado, negativa: { regra: "atualizar-card", motivo: "A atualização de verdade reinicia o Admin e derruba esta sessão no meio do trabalho. Termine o que está fazendo e devolva esta etapa à conversa principal, que roda: sudo prumo atualizar <opções> --segundo-plano. Aqui só valem a consulta e a simulação (--checar, --simular, --parecer, --aviso)." } };
+        return { despachado, negativa: { regra: "atualizar-card", motivo: "A atualização de verdade reinicia o Admin e derruba esta sessão no meio do trabalho. Termine o que está fazendo e devolva esta etapa à conversa principal, que roda: sudo dgclaw atualizar <opções> --segundo-plano. Aqui só valem a consulta e a simulação (--checar, --simular, --parecer, --aviso)." } };
       }
       despachado = true;
     }
@@ -186,7 +186,7 @@ function avaliarReinicio(cmd: string, completo: boolean): { negativa: Negativa |
 
   // `prumo restaurar` real agenda o reinício do Admin no fim e derruba a sessão que o disparou. Não há receita para
   // contornar: quem restaura é o dono, no terminal do servidor. Opções globais antes do subcomando (--ensaio, -h) valem.
-  const restaurar = cmdRe(/(?:systemd-run\s+(?:\S+\s+)*?(?:\S*\/)?)?(?:\$\(command -v dgclaw\)|dgclaw)\)?\s+(?:-\S+\s+)*restaurar\b.*/);
+  const restaurar = cmdRe(/(?:systemd-run\s+(?:\S+\s+)*?(?:\S*\/)?)?(?:\$\(command -v (?:dgclaw|prumo)\)|dgclaw|prumo)\)?\s+(?:-\S+\s+)*restaurar\b.*/);
   for (const x of comandosDe(cmd)) {
     const r = restaurar.exec(x);
     if (r && !SO_CONSULTA.test(r[0])) {
@@ -198,7 +198,7 @@ function avaliarReinicio(cmd: string, completo: boolean): { negativa: Negativa |
   // são comparados dentro do MESMO comando, com o valor entre aspas preservado.
   const reiniciaAdmin = cmdRe(/systemctl\s+(?:-\S+\s+)*(?:stop|restart|try-restart|reload-or-restart|kill)\s+(?:\S+\s+)*?dgclaw-admin(?:\.service)?(?=\s|$)/);
   if (comandosDe(cmd).some((x) => reiniciaAdmin.test(x))) {
-    return { despachado, negativa: { regra: "systemctl-admin", motivo: "Parar ou reiniciar o dgclaw-admin por aqui mata você e os cards no meio do comando. Para atualizar, avise o dono de que a conversa volta em instantes e rode: sudo prumo atualizar <opções> --segundo-plano. Para só reiniciar, peça ao dono que faça pelo servidor." } };
+    return { despachado, negativa: { regra: "systemctl-admin", motivo: "Parar ou reiniciar o dgclaw-admin por aqui mata você e os cards no meio do comando. Para atualizar, avise o dono de que a conversa volta em instantes e rode: sudo dgclaw atualizar <opções> --segundo-plano. Para só reiniciar, peça ao dono que faça pelo servidor." } };
   }
 
   return { negativa: null, despachado };
@@ -284,7 +284,7 @@ function avaliarBash(entrada: EntradaBash, bg: boolean, completo: boolean): Nega
     const mi = instalar.exec(x.replace(/^[({\s]+/, ""));
     if (mi && !SEGUROS_INSTALL.test(mi[1])) return { regra: "install", motivo: "Rodar um instalador em primeiro plano prende a conversa com o dono. " + CARD_BG };
   }
-  if (/\bdgclaw\s+(?:-\S+\s+)*imagem\s+construir\b/.test(c)) {
+  if (/\b(?:dgclaw|prumo)\s+(?:-\S+\s+)*imagem\s+construir\b/.test(c)) {
     return { regra: "imagem-construir", motivo: "Construir a imagem dos agentes demora vários minutos. " + CARD_BG };
   }
   if (cmdRe(/apt(?:-get)?\s+(?:-\S+\s+)*(?:install|upgrade|dist-upgrade|full-upgrade)\b/).test(c)) {

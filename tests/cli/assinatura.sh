@@ -155,7 +155,7 @@ igual "sai com 0 ($(tail -n 2 "$TMP/s.txt" | tr '\n' ' '))" "0" "$RC"
 afirma "modo adocao" grep -q '^STATUS=adocao' "$TMP/vars.txt"
 FP="$(ssh-keygen -lf "$KD.pub" | awk '{print $2}')"
 afirma "mostra a impressao digital da chave que passa a valer" grep -qF "$FP" "$TMP/s.txt"
-afirma "manda conferir fora do repositorio" grep -q 'fora do repositorio' "$TMP/s.txt"
+afirma "manda conferir fora do repositorio" grep -q 'suporte do Prumo da Locadora informou' "$TMP/s.txt"
 afirma "destino nao e imposto (segue o fluxo de hoje)" test -z "$DEST"
 
 echo "sem chave instalada e --exigir-assinatura: recusa e explica"
@@ -184,7 +184,7 @@ monta sem-chave
 novo_commit v2; publicar
 resolver "$(git -C "$TRAB" rev-parse HEAD)"
 igual "sai com 0" "0" "$RC"
-afirma "avisa que ainda nao confere assinatura" grep -q 'ainda nao traz a chave' "$TMP/s.txt"
+afirma "avisa que ainda nao confere assinatura" grep -q 'ainda nao sao assinadas' "$TMP/s.txt"
 
 echo "reconferir: tag que mudou depois da conferencia"
 monta com-chave

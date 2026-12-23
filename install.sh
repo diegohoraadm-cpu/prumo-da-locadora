@@ -1549,6 +1549,8 @@ configurar_agentes_no_boot() {
     cat <<FIM | escrever_arquivo "$DG_UNITS/dgclaw-agentes.service" 644
 [Unit]
 Description=Prumo da Locadora: liga no boot os agentes autorizados a ligar sozinhos
+# Se o aluno voltar para uma versao que nao conhece esta unidade (ate a 1.0.7), ela fica no disco e nao faz nada.
+ConditionPathExists=${DG_APP#"$R"}/seguranca/sentinela/sentinela.py
 Wants=network-online.target
 After=network-online.target podman.socket dgclaw-firewall.service
 # Sem a cerca de rede de pe, nenhum agente e ligado (se a firewall falhar no boot esta unidade falha junto).
@@ -1576,6 +1578,8 @@ FIM
     cat <<FIM | escrever_arquivo "$DG_UNITS/dgclaw-agentes-conferir.service" 644
 [Unit]
 Description=Prumo da Locadora: revoga a autorizacao de ligar no boot de agente parado por fora da CLI
+# Se o aluno voltar para uma versao que nao conhece esta unidade (ate a 1.0.7), ela fica no disco e nao faz nada.
+ConditionPathExists=${DG_APP#"$R"}/seguranca/sentinela/sentinela.py
 
 [Service]
 Type=oneshot
@@ -2175,6 +2179,8 @@ configurar_sentinela_agentes() {
     cat <<FIM | escrever_arquivo "$DG_UNITS/dgclaw-sentinela-agentes.service" 644
 [Unit]
 Description=Prumo da Locadora sentinela dos agentes: confere se cada agente responde e avisa o dono
+# Se o aluno voltar para uma versao que nao conhece esta unidade (ate a 1.0.7), ela fica no disco e nao faz nada.
+ConditionPathExists=$p_app/seguranca/sentinela/sentinela.py
 
 [Service]
 Type=oneshot
@@ -2985,7 +2991,7 @@ fim_agentes() {
             case "$estado" in running|stopping) sem+=" $slug" ;; ausente) aus+=" $slug" ;; *) desl+=" $slug" ;; esac
         fi
     done < <(jq -r '.agentes[] | select(.tipo == "agente") | .slug' "$DG_AGENTES_JSON")
-    if [ -n "$sem$desl$aus" ]; then printf '\n%sAVISO DA VERSÃO 1.0.5%s\n' "$_C_AV" "$_C_0"; fi
+    if [ -n "$sem$desl$aus" ]; then printf '\n%sAVISO DESTA ATUALIZAÇÃO%s\n' "$_C_AV" "$_C_0"; fi
     if [ -n "$sem" ]; then
         printf '   Estes agentes ainda nao tem a referencia que a versao nova usa para conferir o que existe so dentro da caixa deles:%s\n' "$sem"
         printf '   Na etapa seguinte da atualizacao eles vao aparecer como FALHOU e a tela vai terminar com "Atualizacao INCOMPLETA".\n'

@@ -88,7 +88,7 @@ limpar_estado
 echo false >"$STUB_ESTADO/rodando"
 smoke
 igual "container parado: sai com 1" "1" "$?"
-afirma "container parado: dica de iniciar" grep -q 'dgclaw agente iniciar ana' "$TMP/s.txt"
+afirma "container parado: dica de iniciar" grep -qE '(dgclaw|prumo) agente iniciar ana' "$TMP/s.txt"
 limpar_estado
 : >"$STUB_ESTADO/podman-mudo"
 smoke

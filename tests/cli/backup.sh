@@ -220,7 +220,7 @@ FIM_TAR
 chmod 700 "$TMP/falhar-uma-extracao/tar"
 ARQUIVO_INTERROMPIDO="$alvo" PATH="$TMP/falhar-uma-extracao:$PATH" dgclaw restaurar "$alvo" >"$TMP/interrompida.log" 2>&1
 nega "a falha da extração interrompe a CLI" test "$?" = 0
-anterior=$(sed -n 's/.*o comando de recuperacao e: sudo dgclaw restaurar //p' "$TMP/interrompida.log" | tail -1)
+anterior=$(sed -n 's/.*o comando de recuperacao e: sudo prumo restaurar //p' "$TMP/interrompida.log" | tail -1)
 printf 'documento independente\n' >"$ADMIN/roteiros/criado-depois"
 igual "o diário comum exige retomada explícita" iniciar "$(python3 -I "$REPO/scripts/restauracao-pendente.py" estado "$RAIZ" "$anterior" "$anterior")"
 printf '{\n' >"$ETC/agentes.json"
@@ -368,7 +368,7 @@ afirma "devolve a chave anterior por inteiro" cmp -s "$TMP/chave-anterior" "$RAI
 afirma "devolve o catálogo anterior por inteiro" cmp -s "$TMP/catalogo-posterior.json" "$RAIZ/srv/empresa-web/empresa/catalogo.json"
 nega "a dupla falha mantém a conta dedicada desligada" test -e "$casa/config/youtube-conta-dedicada"
 nega "recuperação incompleta mantém os serviços parados" grep -Eq '^systemctl start dgclaw-web|^podman start dgclaw-' "$STUB_LOG"
-antes_dupla=$(sed -n 's/.*o comando de recuperacao e: sudo dgclaw restaurar //p' "$TMP/empresa-dupla-falha.txt" | tail -1)
+antes_dupla=$(sed -n 's/.*o comando de recuperacao e: sudo prumo restaurar //p' "$TMP/empresa-dupla-falha.txt" | tail -1)
 igual "a dupla falha preserva o diário empresarial" iniciar-empresa "$(python3 -I "$REPO/scripts/restauracao-pendente.py" estado "$RAIZ" "$antes_dupla" "$antes_dupla")"
 : >"$STUB_LOG"
 PODMAN_DA_BANCADA="$(command -v podman)" CASA_PROVA="$casa" ID_CONTAINER_PROVA=2 PATH="$TMP/container-substituido:$PATH" dgclaw restaurar "$antes_dupla" >"$TMP/retomada-recusada.log" 2>&1

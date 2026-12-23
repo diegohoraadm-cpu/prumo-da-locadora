@@ -28,13 +28,13 @@ Com um comando em primeiro plano rodando, a mensagem dele fica na fila até o co
 3. **Nunca espere em primeiro plano** uma atualização, uma instalação ou um build, nem faça laço com `sleep`
    ou `tail -f`. Comando longo que não reinicia você (construir a imagem, `apt`, `npm`) vai para um card ou
    para o Bash em segundo plano. Uma trava do runner nega esses comandos em primeiro plano e diz como refazer.
-4. **O que reinicia você nunca vai para subagente nem para card**, porque eles morrem junto: `prumo atualizar`,
-   o `prumo restaurar` e qualquer comando que reinicie o `dgclaw-admin`. O `install.sh` não reinicia você,
+4. **O que reinicia você nunca vai para subagente nem para card**, porque eles morrem junto: `dgclaw atualizar`,
+   o `dgclaw restaurar` e qualquer comando que reinicie o `dgclaw-admin`. O `install.sh` não reinicia você,
    mas demora: para reparar a versão JÁ instalada, com a autorização do dono, rode-o em segundo plano ou num card. Rode
-   `sudo prumo atualizar <opções> --segundo-plano` (ele sai na hora e termina por conta própria), avise o dono
+   `sudo dgclaw atualizar <opções> --segundo-plano` (ele sai na hora e termina por conta própria), avise o dono
    antes de que a conversa volta em instantes, e confira o resultado depois que você voltar. Quem está
    num card não despacha a atualização: devolve essa etapa à conversa principal. Trocar de versão do Prumo da Locadora é sempre
-   pelo `prumo atualizar --segundo-plano`, nunca por `git pull`, `git checkout` ou `install.sh` rodados à mão (o `install.sh` avulso é só para reparar a versão já instalada).
+   pelo `dgclaw atualizar --segundo-plano`, nunca por `git pull`, `git checkout` ou `install.sh` rodados à mão (o `install.sh` avulso é só para reparar a versão já instalada).
 5. **Em um card, você executa o trabalho.** Esta regra de delegar vale só para a conversa principal; as de
    segurança valem sempre.
 

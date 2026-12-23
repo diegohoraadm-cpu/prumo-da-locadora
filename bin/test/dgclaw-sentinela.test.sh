@@ -193,6 +193,11 @@ ok "bloqueado no isolamento: nunca liga, e avisa" "$([ ! -s "$T/dgclaw.log" ] &&
 rm -f "$MARCAS/bloqueados/ana"; touch "$MARCAS/emergencia-ativa"; limpa_estado; rodar
 ok "corte de emergencia: nunca liga" "$([ ! -s "$T/dgclaw.log" ]; echo $?)"
 rm -f "$MARCAS/emergencia-ativa"; limpa_estado; echo created >"$T/estado"; rodar
+# 9d3. no corte de emergencia nem o reparo de um container ligado acontece.
+touch "$MARCAS/emergencia-ativa"; limpa_estado; echo running >"$T/estado"; rm -f "$T/bun-vivo"; mv "$SAUDE" "$T/saude-guardada"; rodar
+ok "corte de emergencia: runner sem resposta so avisa, sem reparo" "$([ ! -s "$T/dgclaw.log" ] && grep -q admin/input "$REQ"; echo $?)"
+mv "$T/saude-guardada" "$SAUDE"; touch "$T/bun-vivo"
+rm -f "$MARCAS/emergencia-ativa"; limpa_estado; echo created >"$T/estado"; rodar
 # 9e. marca created vencida: tenta de novo (a do aviso de parado tambem venceu).
 envelhece "$DGCLAW_RAIZ/var/lib/dgclaw/sentinela-agentes/ana.created"; rodar
 ok "marca created vencida: tenta de novo" "$([ "$(cat "$T/dgclaw.log")" = 'agente iniciar ana' ] && echo 0 || echo 1)"

@@ -1,0 +1,213 @@
+# Erros conhecidos do Prumo da Locadora
+
+Registro curto dos erros que já foram resolvidos, para não serem investigados de novo.
+Antes de corrigir um erro, procure o sintoma aqui (`grep -i "<trecho da mensagem>" docs/ERROS.md`).
+Depois de resolver, acrescente uma entrada no topo.
+
+Formato: `### AAAA-MM-DD - <sintoma curto>` + Sintoma / Causa / Correção / Regra.
+
+---
+
+### 2026-12-22 - Admin sem receber mensagens na 1.2.2 depois de um aviso com emojis e várias linhas
+- **Sintoma:** no log do Admin, nesta ordem: "soltando os 559 caracteres enfileirados", "a tela mudou no meio da colagem", "ficou
+  retido sem confirmação" e "a digitação automática dos próximos pedidos fica suspensa". As mensagens do dono só saem quando
+  alguém reinicia a sessão.
+- **Causa confirmada** (runner da 1.2.2 com o Claude Code 2.1.296 real): com três subagentes em segundo plano, um aviso de 568
+  caracteres parou no quarto pedaço da colagem. A caixa ocupava as linhas 75 a 79, e o emulador de tela via o cursor na linha 86,
+  porque o filtro de segredos segurava o comando que devolve o cursor à caixa enquanto o painel de subagentes era redesenhado. Sem
+  subagentes o mesmo aviso é entregue. São causas já descritas na entrada de 2026-12-21, com outro gatilho.
+- **Correção:** o runner foi corrigido no #253, que também percebe a fila parada, avisa o dono e reinicia o Admin. Os avisos
+  automáticos ao Admin passaram a ter no máximo 256 caracteres, tamanho que o runner escreve de uma vez, sem colagem em pedaços.
+- **Regra:** aviso automático ao Admin é uma linha curta que aponta para `docs/AVISOS-AO-ADMIN.md`. O `tests/avisos-admin` reprova
+  aviso com mais de 256 caracteres, emoji ou quebra de linha. O caso da colagem está em `runner/src/colagem-com-emoji.test.ts`.
+
+### 2026-12-21 - Agente para de receber mensagens: fila parada com o painel dizendo que está tudo bem
+- **Sintoma:** as mensagens do dono ficam "na fila" por dezenas de minutos com o agente ocioso, e só andam
+  quando alguém reinicia. No log do runner aparece uma destas três linhas: "a caixa de composição não aparece
+  na tela", "a tela mudou no meio da colagem" ou "Enter dado e nada confirmou". Na tela do Claude Code, quando
+  dá para ver, a mensagem está escrita na caixa e o rodapé diz `Removed 1 invisible character · review and
+  press Enter to send`. A saúde e o watchdog registram "viva e saudável" o tempo todo.
+- **Como a entrega funciona:** o runner é o dono do terminal. Com o agente ocioso, ele digita a mensagem em
+  pedaços, confere a caixa num emulador de terminal, dá Enter e espera o recibo (o hook `UserPromptSubmit` no
+  Claude, `task_started` no Codex). Sem recibo, só repete o Enter se a caixa ainda mostrar o mesmo texto. Se
+  mostrar outra coisa, trata como rascunho do dono: guarda a mensagem e suspende a digitação até ver a caixa
+  vazia. A proteção está certa; o problema era o que a fazia disparar à toa e o que vinha depois dela.
+- **Causas confirmadas** (log de produção e reprodução no Claude Code 2.1.296):
+  1. **Lista de subagentes abaixo da caixa.** Com 5 ou mais subagentes em segundo plano, o Claude Code lista cada um
+     abaixo da caixa de texto, com a conversa principal ociosa. O leitor só aceitava 6 linhas abaixo da caixa e
+     concluía que ela não estava na tela. Nada era digitado enquanto os subagentes rodavam, embora a caixa
+     estivesse visível e aceitasse o Enter. É a origem do "a caixa de composição não aparece na tela".
+  2. **Só 250 ms de espera antes do primeiro Enter.** Se a tela ainda estivesse mudando (os contadores dessa mesma
+     lista mudam o tempo todo), o runner desistia com a mensagem já escrita na caixa. Como a suspensão só acaba com
+     a caixa vazia, a fila parava de vez.
+  3. **Tela ilegível tratada como texto de outra pessoa.** O Enter era aceito, a confirmação atrasava um ou dois
+     segundos e uma leitura inconclusiva da tela bastava para reter o pedido e suspender a fila. Parte dos pedidos
+     marcados como incertos tinha sido entregue.
+  4. **Caractere invisível no texto** (U+200B, U+2060, U+FEFF, U+00AD, U+FE0F solto e parecidos, comuns em texto
+     copiado). O primeiro Enter só tira o caractere, e o Claude Code pede outro Enter. O runner comparava a caixa, já
+     sem o caractere, com o texto original, achava que era outro texto e parava.
+  5. **Largura dos emojis.** O emulador usava a tabela do Unicode 6, e o Claude Code desenha emoji com duas colunas e
+     atualiza só o que mudou. Sobravam letras fantasmas na caixa lida (3 de 28 envios com emoji no texto).
+  6. **O filtro de segredos segurava o último comando de cada quadro.** O Claude Code termina o quadro com `ESC[11A`, que
+     devolve o cursor à caixa. O filtro retinha esse "A" como possível começo de `AKIA` até a tela ficar 50 ms quieta.
+     Com contadores mudando sem parar, o cursor do emulador ficava longe da caixa, e ela era recusada.
+  7. **A suspensão só acabava com o terminal mudo.** Depois de um rascunho, a fila esperava a caixa vazia e 500 ms sem
+     nenhuma saída. Com 8 subagentes, a maior pausa medida foi de 413 ms: a caixa estava vazia e a fila não voltava.
+  8. **Ninguém olhava a fila com o agente ocioso.** O watchdog ignorava o estado `idle`, de propósito, para não
+     confundir com espera normal. Uma fila suspensa tem exatamente esse estado.
+  9. **Processo do CLI parado.** A tela de um processo congelado continua mostrando a caixa vazia de antes. O runner digitava,
+     dava Enter às cegas e guardava uma mensagem atrás da outra como incerta, sem acusar trava nenhuma. Achado ao congelar o
+     processo (`SIGSTOP`) no teste final.
+  10. **O reinício não vencia um CLI parado.** `POST /reiniciar` só mandava `SIGHUP`. O processo não saía, e o agente terminava em
+     erro (`runner:antigo-vivo`).
+- **Descartado com teste:** `--name`, `/rename`, sugestão de texto, Esc duplo, o aviso "new task?" depois de 75 minutos
+  parado, a pergunta de cota depois de inatividade e emojis nas respostas anteriores.
+- **Correção:** cada causa no lugar dela. O leitor confia na geometria da caixa e no cursor dentro dela, e não na
+  quantidade de linhas abaixo; o primeiro Enter espera até 5 segundos a tela assentar; tela ilegível depois do Enter
+  não aperta nada e continua esperando a confirmação; sem nenhuma reação do terminal em 60 segundos o Enter não sai e o pedido
+  fica guardado; o reinício encerra à força o CLI que não sai em 5 segundos; a comparação ignora o que não se vê; um comando de
+  terminal não conta como começo de segredo; a suspensão acaba quando a caixa aparece vazia em todas as leituras de meio
+  segundo, mesmo com a tela mudando; e o emulador das sessões do
+  Claude mede os caracteres como o Claude Code (`runner/src/sessao/larguras.ts`). Para o que ainda não se conhece,
+  `runner/src/sessao/fila-travada.ts` percebe a fila parada com o agente ocioso, grava a tela em `telas-travadas/` (na
+  pasta de estado do runner: comece por ela), força o redesenho e publica `filaTravada` no card. Se não bastar, o
+  `watchdog.py` (ou o painel, no caso do Admin) reinicia só aquele agente, com teto de tentativas e só quando não há subagente
+  aberto nem texto escrito no terminal (sem essa prova, avisa o dono), e a fila guardada sai na ordem.
+- **Regra:** proteção que para a entrega precisa de alguém de fora medindo quanto tempo ela está parada.
+  "Ocioso com mensagem esperando" é falha, nunca saúde. Mensagem que já recebeu Enter sem recibo não é
+  reenviada sozinha, para não chegar duas vezes. Emulador e programa precisam medir a largura dos caracteres do
+  mesmo jeito. Não conseguir ler a tela não é prova de que há outro texto nela. Nenhuma
+  condição de entrega pode depender de silêncio do terminal, porque com subagentes ele não fica em silêncio.
+  Tela boa também não prova que o programa está vivo: só dá Enter quem viu o terminal reagir ao texto. Recuperação se
+  testa com o processo congelado de verdade, e não só com a tela estranha.
+
+### 2026-12-07 - Rotina injetada fica parada na caixa de entrada sem enviar
+- **Sintoma:** o journal do timer da rotina diz `[dgclaw-inject] injetado em /dev/pts/N (pid P)`,
+  mas o turno não começa. O texto fica escrito na caixa do Claude Code e só é enviado quando a
+  injeção seguinte, no mesmo pts, dá Enter (no caso observado, a rotina das 07:00, com cerca de
+  1.100 caracteres e `--require-idle`, só saiu às 08:30). Intermitente: três vezes em quatro semanas.
+- **Causa:** no modo tiocsti, `scripts/_lib/inject.py` digitava o texto inteiro por TIOCSTI,
+  esperava 1 s fixo e mandava um único `\r`. Com texto longo, o TUI trata a rajada como colagem e
+  às vezes ainda está processando quando o `\r` chega, e o Enter se perde. Nada conferia se a
+  mensagem tinha saído, então o log dizia "injetado" mesmo assim.
+- **Correção:** a espera antes do Enter passou a ser proporcional ao tamanho do texto
+  (`espera_antes_do_enter`: 1 s + 2 s a cada 1.000 bytes, teto de 8 s), o que ataca a causa.
+  Depois do Enter, `enter_conferido` lê o transcript vivo (`live_transcript`) por até 5 s
+  (`DGCLAW_INJECT_CONFIRM_SEC`, de 2 a 30 s) procurando a linha do usuário com exatamente o
+  texto digitado (medido: o Claude Code grava essa linha cerca de 330 ms depois do Enter). Se a
+  sessão não registrou nada, o log ganha um AVISO dizendo para abrir a sessão e dar Enter, sem
+  reenviar, e a linha final passa a dizer "ENVIO NAO CONFIRMADO" em vez de só "injetado". O
+  código de saída continua o da main. Fila do TUI, fim de turno, conversa alheia ou leitura
+  incerta ficam como nota no log. A leitura é incremental, com teto, e só abre arquivo regular (sem atalho e sem
+  travar em FIFO). Teste: `scripts/_lib/test_inject_enter.py`.
+  Descartados depois de quatro rodadas de revisão adversarial: o Enter extra automático (não há
+  como provar o que está na caixa no instante da tecla, e cada trava abria um caso novo) e o
+  bracketed paste (o Claude Code grava a mensagem como `<pasted_content>`, o que muda o que o
+  agente recebe e esconde o envelope).
+- **Regra:** toda injeção de teclado numa sessão viva confere o efeito no transcript antes de
+  dizer que entregou. Espera fixa entre digitar e dar Enter não serve para texto de tamanho
+  variável. Tecla automática "de reforço" sem saber o que está na caixa não entra.
+
+Registro curto de erros resolvidos: o sintoma exato, a causa confirmada, a correção e a regra que evita repetir.
+Ao bater num erro, procure o sintoma aqui antes de corrigir. Cada erro resolvido vira uma entrada.
+
+## 16/12/2026 - "Load failed" na conversa e transcrição parada no iPhone em 4G
+
+- **Sintoma.** No iPhone (Safari ou app da tela de início), em rede móvel, durante ou logo depois de
+  gravar um áudio aparecem juntas as faixas "Não consegui ler os lembretes: Não consegui falar com o
+  servidor (Load failed)" e "Não consegui carregar a conversa: o app não respondeu (Load failed)". A
+  transcrição fica em "transcrevendo…" por mais de um minuto e termina em "a API respondeu 502 sem
+  explicar o motivo".
+- **Causa confirmada.** A conexão do celular cai ou trava no meio, e o servidor continua saudável.
+  `Load failed` é como o Safari diz que nenhuma resposta chegou (no Chrome é "Failed to fetch").
+  Como o navegador usa uma única conexão HTTP/2 para tudo, quando ela cai todas as chamadas em voo
+  falham de uma vez, por isso as duas faixas aparecem juntas. Nos logs do Caddy isso aparece de dois
+  jeitos:
+  - `aborting with incomplete response` em `/api/v1/agents/<agente>/stream` com `context canceled`:
+    é o próprio celular fechando o canal ao vivo (acontece também ao trocar de app ou bloquear a tela).
+  - `readfrom tcp ...->127.0.0.1:8300: i/o timeout` com status 502 em `POST /api/v1/transcribe` ou
+    `/upload`, depois de 60 a 90 s: o celular parou de mandar o corpo do envio, e o `read_body_idle`
+    do Caddy (1 min por padrão) cortou. Já foi visto com envio de 149 KB, o que mostra conexão morta,
+    e não lenta.
+  O painel piorava o quadro: a transcrição usava `fetch` sem prazo nem nova tentativa, a faixa de erro
+  da conversa não sumia quando a conexão voltava, a faixa de lembretes acusava erro já na primeira
+  falha do polling, e o áudio era gravado sem limite de bitrate (um áudio longo chegou a 16 MB).
+- **Correção.** No painel: a transcrição sobe por XHR com progresso, vigia de envio parado (25 s sem
+  progresso) e, em qualquer falha, o botão "Tentar de novo" com o mesmo áudio. Não há repetição
+  automática: o servidor não deduplica por `cliente_id`, e o navegador não tem como provar que o
+  provedor ainda não foi chamado, então repetir sozinho poderia transcrever o mesmo áudio duas vezes; a gravação usa 48 kbps; a faixa da conversa some quando
+  um carregamento dá certo; a faixa de lembretes só acusa falha de rede a partir da segunda seguida.
+  Não se mexe no `read_body_idle` do Caddy: subir o prazo só faria o envio morto esperar mais.
+- **Regra.** Toda chamada que o celular faz para o servidor tem prazo, e envio grande tem vigia de
+  progresso e nova tentativa pela mão da pessoa quando repetir pode custar em dobro. Faixa de erro de conexão some sozinha quando a conexão volta. Para
+  diagnosticar, o Caddy não guarda log de acesso: procure no `journalctl -u caddy` os `aborting` e os
+  `i/o timeout` com a URI, o `User-Agent` e a `duration`, e cruze com as linhas `Auditoria` do
+  `journalctl -u dgclaw-web`.
+
+## 15/12/2026 - Card de agente novo não arranca: convite do renderizador fullscreen do Claude Code
+
+**Sintoma.** Em agentes recém-criados, as sessões paralelas (cards) ficam paradas na colagem do pedido. O log do runner
+mostra `não escrevi nada no terminal: a tela não mostra com clareza a caixa de composição (pode haver um diálogo, um menu
+ou outro marcador)`. O `dgclaw-card estado` mostra `na fila: 1` e `primeiro turno ainda não observado`. Agentes antigos
+funcionam normalmente.
+
+**Causa.** O Claude Code 2.1.296 (a versão fixada na imagem) abre, em sessões novas, o convite
+`Try the new fullscreen renderer?` até vê-lo 3 vezes. Agentes antigos já tinham passado por ele; os novos não. Com o
+convite aberto, a colagem é engolida, e o runner, que só digita quando reconhece a caixa de mensagem na tela, esperava
+para sempre.
+
+**Correção.** O settings por sessão (`runner/src/sessao/configuracao.ts`) define `tui: "default"`. Com `tui` definido o
+CLI não abre o convite, e "default" mantém o renderizador clássico (o fullscreen usa tela alternativa, que o leitor de
+tela do runner não entende).
+
+**Fora desta correção.** O convite "Teach auto mode about your environment?" do mesmo CLI aparece no meio da sessão e cai
+no caminho seguro que já existe: o runner não digita numa tela que não reconhece.
+
+**Regra.** Convite de preferência visual do CLI (como a escolha do renderizador) se resolve pelo settings da sessão, em vez
+de o runner apertar teclas. Isso vale só para preferências: confirmações de confiança e de permissão continuam com o dono. Ao
+subir a versão fixada do CLI na imagem, abra uma sessão nova num agente recém-criado e confira se surgiu algum diálogo
+de primeira vez.
+
+## 16/12/2026 - Janela "Seu ambiente está em risco" na cara do cliente por falha de Windows
+
+**Sintoma.** Em clientes instalados (um deles com o 1.2.1 de 12/12) o painel abria sozinho a janela "Seu ambiente está em
+risco", com falhas marcadas como Crítica e Alta. Três delas eram do `cross-spawn` (GHSA-GHV9-86VM-4V8M,
+GHSA-W3GC-668G-RF8F, GHSA-M6QR-M48X-3XHH), cujo próprio texto começa com "On Windows, ...". O servidor é Ubuntu.
+
+**Como o aviso é montado (entendimento, lido de ponta a ponta).**
+
+1. A ronda (`seguranca/ronda/ronda.py`, duas vezes por dia) faz o inventário do servidor: pacotes do dpkg, kernel em
+   execução, portas abertas, MCPs dos agentes e **todo `package-lock.json` do app** (`inventario_app`), mais o Python e a
+   imagem base do `Containerfile`.
+2. Ela busca falhas no OSV.dev, GitHub Advisories, NVD, Ubuntu USN, Hacker News e X, e só vira achado o que casa
+   nome e versão com o inventário (`casar_registro`, `versao_afetada`). A CISA KEV marca o que está sendo explorado.
+3. `critico()` decide a gravidade: KEV, ou CRITICAL/HIGH com versão casada, vira **nível 2**. Nível 2 em estado
+   `aberto` é o que o painel chama de "falha crítica".
+4. No painel, `web/public/seguranca-resumo.js` junta os boletins do GitHub (`boletins.json`, curados pela equipe) com os
+   achados de nível 2 abertos (`criticasEmAberto` em `ronda-comum.js`) e abre a janela quando aparece um id novo, a
+   gravidade piora ou passam 24 h. O selo discreto fica no alto enquanto houver pontos.
+5. Por que foi desenhado assim: a janela única (de 26/11) substituiu uma janela por boletim e outra por falha. A ideia era
+   não deixar falha grave passar despercebida. Faltou um filtro de relevância: "grave na fonte" virou "grave aqui".
+
+**Causa confirmada.** Dois buracos na relevância, mais uma regra de janela larga demais:
+
+- O `package-lock.json` da raiz do repositório é só da ferramenta de lint (`eslint`, `devDependencies`). Ele nunca é
+  instalado no servidor, e a imagem dos agentes instala tudo com `--omit=dev`. A ronda lia o lockfile inteiro sem olhar o
+  campo `"dev": true` de cada pacote, então o `cross-spawn` do eslint virou "pacote instalado".
+- A ronda não compara a plataforma da falha com a do servidor: falha que só existe no Windows entrou com a gravidade da
+  fonte (Crítica/Alta).
+- Qualquer nível 2 aberto abria a janela, mesmo sem exploração ativa. O PR #192 (carência de 72 h e `so_dgclaw`) aliviava
+  instalação nova, mas não foi mergeado e não resolvia o critério.
+
+**Correção.** (PR `fix/popup-risco-relevancia`)
+
+- A ronda classifica a relevância de cada achado antes do nível: `aplica`, `a-confirmar` ou `nao-se-aplica`. Pacote só
+  de desenvolvimento (`dev` no lockfile) e falha restrita a Windows/macOS vão para "não se aplica a este servidor"
+  (fora dos níveis, numa lista recolhida da tela Segurança). Quando não dá para confirmar, `a-confirmar` com a gravidade
+  limitada a Média, nunca Alta. A equipe pode corrigir a classificação de um id em `seguranca/relevancia.json`.
+- A janela só abre sozinha com `janela: true`, que a ronda calcula: CRÍTICA, explorada ativamente (KEV) e relevante; ou
+  um boletim/id marcado manualmente como `emergencia`. Todo o resto fica no selo e na tela Segurança.
+- "Tirar do ar" só aparece no cartão do achado que é emergência.
+
+**Regra que evita repetir.** Achado de segurança só ganha gravidade alta e janela depois de comparado com o que o
+servidor usa de verdade (plataforma, pacote instalado em produção, versão). Janela é para emergência; o resto é selo.

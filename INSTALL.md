@@ -23,9 +23,11 @@ inicial prepara esse acesso. O primeiro agente, o áudio e os canais são config
   (o instalador oficial recusa rodar sob `sudo` sem essa variável) e faça o login com `sudo -i`, seguido
   de `claude`.
 
-## Os três comandos
+## Instalar a versão assinada
 
-O repositório é público. Rode no terminal da própria VPS onde o Prumo da Locadora vai funcionar:
+Na própria VPS, use o Git, o `curl` e o `ssh-keygen` do sistema (pacotes `git`, `curl` e `openssh-client`; confira com `command -v git curl ssh-keygen`, que precisa mostrar os três caminhos, porque o bloco abaixo esconde as mensagens de erro).
+A chave pública oficial fica em https://cpdf.ai/dgclaw/allowed_signers e a impressão digital esperada é
+`SHA256:P/OPSGe6eR7cbh6tn5BGzP6hyGcUGErdh4wuPKxhaTw`. O bloco abaixo baixa e confere o arquivo inteiro pelo hash SHA-256 (`ba64b905...`), mostra a impressão digital e define `SIGNATARIOS`.
 
 ```sh
 git clone https://github.com/diegohoraadm-cpu/prumo-da-locadora

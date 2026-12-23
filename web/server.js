@@ -18,6 +18,9 @@ const { criarCompartilhados } = require('./lib/compartilhados');
 const { criarLeitor, paraContainer } = require('./lib/thread');
 const { criarLeitorRollout } = require('./lib/rollout');
 const { criarConversa, RX_CLIENTE_ID } = require('./lib/conversa');
+// Token do BotFather em qualquer posição do texto, inclusive colado em outra palavra (ex.: URL da API, "bot<token>").
+// O envio pela Tela recusa a mensagem inteira.
+const RX_TOKEN_NO_TEXTO = /[0-9]{6,12}:[A-Za-z0-9_-]{30,}/;
 const { criarComandos } = require('./lib/comandos');
 const { lerMultipart, nomeSeguro, nomeNeutro } = require('./lib/uploads');
 const { gravaAnexo: gravaAnexoReal } = require('./lib/grava-anexo');
@@ -25,6 +28,8 @@ const { instanciaDe } = require('./lib/instancia');
 const { entregar: entregarSeguro, ErroEntrega } = require('./lib/entrega-segura');
 const { abrirStream } = require('./lib/sse');
 const { criarProxy } = require('./lib/proxy');
+const apiEmpresa = p => p === '/api/v1/empresa' || p.startsWith('/api/v1/empresa/');
+const { criarEmpresaRotas } = require('./lib/empresa-rotas');
 const { criarCofreAgente } = require('./lib/cofre-agente');
 const { criarCofreRotas } = require('./lib/cofre-rotas');
 const { criarAlertas } = require('./lib/alertas');
@@ -44,14 +49,18 @@ const { criarEstados } = require('./lib/estados');
 const { criarPrefsAtencao } = require('./lib/prefs-atencao');
 const { criarModalLoginPrefs } = require('./lib/modal-login-prefs');
 const { criarVigiaAtencao } = require('./lib/vigia-atencao');
+const { criarVigiaSaudeRetida } = require('./lib/vigia-saude-retida');
+const { lerSeguro } = require('./lib/diagnostico/arquivos');
 const { criarMesa } = require('./lib/mesa');
 const { criarPedidos } = require('./lib/pedidos');
 const { criarManual } = require('./lib/manual');
 const { criarAvisos } = require('./lib/avisos');
 const { criarAtualizacao } = require('./lib/atualizacao');
+const { criarIntegracoesVigia } = require('./lib/integracoes-vigia');
 const { criarSeguranca } = require('./lib/seguranca');
 const { criarLogsRotas, autorizado: logsAutorizado } = require('./lib/logs-rotas');
 const { criarRondaPainel } = require('./lib/ronda-painel');
+const { criarSentinela } = require('./lib/sentinela');
 const { criarNaoLidas } = require('./lib/nao-lidas');
 const { criarChavesApi, ESCOPOS } = require('./lib/chaves-api');
 const { criarUso } = require('./lib/uso');
@@ -60,6 +69,7 @@ const { criarColaboradoresRotas } = require('./lib/colaboradores-rotas');
 const { criarEmail } = require('./lib/email');
 const { criarCadeado, MSG_TRAVADO } = require('./lib/cadeado');
 const { criarMarca } = require('./lib/marca');
+const { lerAssetlinks } = require('./lib/assetlinks');
 const escopo = require('./lib/escopo');
 
 const METODOS_QUE_ESCREVEM = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -163,7 +173,7 @@ function criarServidor(opcoes) {
   const registro = criarRegistro({ caminho: config.agentesPath, log, arquivoPrincipal: path.join(config.dataDir, 'principal.json') });
   const runner = criarRunner({ log, timeoutMs: opcoes.timeoutRunnerMs });
   const auth = criarAuth({ config, log, agora: opcoes.agora });
-  const colaboradores = criarColaboradores({ config, log, agora: opcoes.agora, gerarHash: (senha) => auth.gerarHash(senha) });
+  const colaboradores = criarColaboradores({ config, log, ehDono: email => auth.donos.doPrincipal(email) || !!auth.donos.obter(email), agora: opcoes.agora, gerarHash: (senha) => auth.gerarHash(senha) });
   auth.ligarColaboradores(colaboradores);
   // Cadeado com Face ID (opcional, por aparelho): destrava sessão já autenticada, nunca cria sessão. Ver lib/cadeado.js.
   const cadeado = criarCadeado({ config, log, agora: opcoes.agora, encerrarSessao: (hash) => { const r = auth.encerraPorHash(hash); proxy.fecharDaSessao(hash); return r.gravou; }, gravaSessoes: () => auth.gravaSessoes(), sessoesDoCadeado: (tit, hs) => auth.sessoesDoCadeado(tit, hs), existeSessao: (hash) => auth.existeHash(hash), marcarSessao: (h, ap, manter) => auth.marcaCadeado(h, ap, manter), sessaoViva: (req) => !!auth.sessaoDoPedido(req), desmarcarSessao: (h) => auth.desmarcaCadeado(h), lerMarca: (h) => auth.leCadeado(h), estadoMax: opcoes.cadeadoEstadoMax });
@@ -175,7 +185,7 @@ function criarServidor(opcoes) {
   // Conexões abertas (stream da conversa) de cada colaborador: ao revogar ou trocar a senha, fecham junto com a sessão.
   const streamsDoColaborador = new Map();
   const fechaStreamsDe = (id) => { for (const r of streamsDoColaborador.get(id) || []) r.destroy(); streamsDoColaborador.delete(id); proxy.fecharDoColaborador(id); };
-  const primeiroAcesso = criarPrimeiroAcesso({ config, auth, log, agora: opcoes.agora });
+  const primeiroAcesso = criarPrimeiroAcesso({ config, auth, log, agora: opcoes.agora, revalidarProxy: () => proxy.revalidar(), travaEsperaMs: opcoes.travaEsperaMs });
   const avatares = criarAvatar({ dataDir: config.dataDir, log });
   const marca = criarMarca({ dir: config.marcaDir, padraoJson: path.join(__dirname, 'marca-padrao.json'), padraoDir: path.join(__dirname, 'public', 'ds', 'marca-padrao'), log });
   const midia = criarMidia({ dataDir: config.dataDir, log, registro, publicDir: config.publicDir });
@@ -187,6 +197,7 @@ function criarServidor(opcoes) {
   const compartilhados = criarCompartilhados(conversa);
   const onboarding = criarOnboarding({ config, registro, conversa, midia, log, imagem: opcoes.imagem });
   const login = criarLogin({ runner, conversa, log, agora: opcoes.agora, oiPrazoMs: opcoes.loginOiPrazoMs, oiPassoMs: opcoes.loginOiPassoMs, provedores: opcoes.provedores });
+  const empresa = criarEmpresaRotas({ config, registro, log, ativarAgente: opcoes.ativarRecursosEmpresa });
   const cofreAgente = criarCofreAgente({ config, log, reiniciar: opcoes.reiniciarCofre });
   const voz = opcoes.voz || criarVoz({ env: config.env, log });
   const contaColab = criarContaColaborador({ dataDir: config.dataDir, login, log, agora: opcoes.agora, escreveArquivo: opcoes.escreveContaAgentes });
@@ -197,7 +208,7 @@ function criarServidor(opcoes) {
     motor: opcoes.anonMotor, systemctl: opcoes.anonSystemctl, ociosoMs: opcoes.anonOciosoMs,
   });
   const cofreRotas = criarCofreRotas({ config, runner, cofre: cofreAgente, voz, log, entregar: (...a) => conversa.entregar(...a), esperaAvisoMs: opcoes.esperaAvisoMs });
-  const proxy = criarProxy({ config, registro, log, cofreRotas });
+  const proxy = criarProxy({ config, registro, log, cofreRotas, novnc: opcoes.novnc });
   const caixa = criarCaixaAgente({ config, registro, log, porta: () => servidor.address().port, agora: opcoes.agora, filtroRetrato: (slug, o) => { const f = anonimizar.filtroSaida(slug); return f ? f(o) : o; } });
   const push = criarPush({ dataDir: config.dataDir, log, agora: opcoes.agora, enviarHttp: opcoes.enviarPush });
   try { push.garantirChaves(); } catch (e) { log('erro', e.message); }
@@ -223,6 +234,7 @@ function criarServidor(opcoes) {
   caixa.permitir('/api/v1/avisos');
   // Só o caminho exato da documentação do cofre (os templates mandam o agente ler); o cofre em si não é rota da caixa.
   caixa.permitir('/api/v1/cofre/docs.md');
+  caixa.permitir('/api/v1/sessao-empresa');
   // A doc do Anonimizar é pública; as rotas dele NÃO entram aqui (agente não as chama).
   caixa.permitir('/api/v1/anonimizar/docs.md');
   // O manual (docs/manual) é só leitura: o agente consulta pelo dgclaw-api antes de dizer que algo não existe.
@@ -232,10 +244,14 @@ function criarServidor(opcoes) {
   const estados = criarEstados({ conversa, naoLidas, registro, log });
   const prefsAtencao = criarPrefsAtencao({ arquivo: path.join(config.dataDir, 'push', 'preferencias.json'), log });
   const modalLoginPrefs = criarModalLoginPrefs({ arquivo: path.join(config.dataDir, 'modal-login.json'), log });
-  const vigiaAtencao = criarVigiaAtencao({ registro, estados, lerThread: conversa.threadCompartilhada, push: opcoes.push || push, prefs: prefsAtencao, relogio: opcoes.agora, log, intervaloMs: opcoes.vigiaIntervaloMs });
+  const vigiaAtencao = criarVigiaAtencao({ registro, estados, lerThread: conversa.threadCompartilhada, push: opcoes.push || push, prefs: prefsAtencao, relogio: opcoes.agora, log, intervaloMs: opcoes.vigiaIntervaloMs, reiniciar: (process.env.DGCLAW_AUTO_RECOVERY || '').trim().toLowerCase() === 'off' ? null : conversa.reiniciar });
+  // Avisa o dono quando um agente com avisos retidos (DGCLAW_AVISOS_RETIDOS=1) para de responder. Só lê a saúde; nada vai à conversa do agente.
+  const vigiaSaudeRetida = criarVigiaSaudeRetida({ registro, lerArquivo: lerSeguro, push: opcoes.push || push, relogio: opcoes.agora, log, intervaloMs: opcoes.vigiaSaudeIntervaloMs, primeiraRodadaMs: opcoes.vigiaSaudePrimeiraMs, dataDir: config.dataDir, tz: config.tz, comando: config.equipeAvisoCmd, executor: opcoes.vigiaSaudeExecutor });
   // /api/v1/estados NÃO entra na caixa: ela só atende agentes de trabalho, e um agente não tem por que
   // enxergar o estado (nem o nome) dos vizinhos. O Admin, no host, lê os documentos e a tela.
   const atualizacao = criarAtualizacao({ dataDir: config.dataDir, log });
+  // Integrações com defeito: só o dono, pelo painel (fora de caixa.permitir de propósito: agente não chama estas rotas).
+  const integracoesVigia = criarIntegracoesVigia({ dataDir: config.dataDir, registro, runner, log, agora: opcoes.agora, leitura: opcoes.leituraIntegracoes, catalogoArquivo: opcoes.catalogoIntegracoes, intervaloMs: opcoes.integracoesIntervaloMs, filtro: filtroAnon });
   // Aviso de segurança: só o dono, pelo painel (mesma regra da faixa de versão), por isso também fora de caixa.permitir.
   const seguranca = criarSeguranca({ dataDir: config.dataDir, log, agora: opcoes.agora });
   // Ronda de fábrica e botão de emergência: também só do dono (fora de caixa.permitir). O Web só grava pedidos; o root executa.
@@ -247,6 +263,9 @@ function criarServidor(opcoes) {
   // Chave de suporte: lê só o diagnóstico (ver docs/interno/PLANO-DIAGNOSTICO-REMOTO.md).
   const chavesApi = criarChavesApi({ config, log, agora: opcoes.agora });
   const diagnostico = opcoes.diagnostico || montaDiagnostico({ config, registro, runner, log, agora: opcoes.agora });
+  const vigiaYoutube = diagnostico.vigiarYoutube ? diagnostico.vigiarYoutube({ intervaloMs: opcoes.youtubeIntervaloMs, primeiraMs: opcoes.youtubePrimeiraMs }) : null;
+  // Saúde do servidor (sentinela): só o dono, pelo painel, como a ronda e a faixa de versão; fora de caixa.permitir. O Admin, no host, usa a API normal.
+  const sentinela = criarSentinela({ dataDir: config.dataDir, log, agora: opcoes.agora, push: opcoes.push || push, appDir: opcoes.appDir, execFile: opcoes.execFileSentinela, intervaloMs: opcoes.sentinelaIntervaloMs });
 
   let versaoJsCache = { ts: 0, valor: '0' };
   /** Versão da tela: mtime de conversa.js. A tela compara com a que carregou e se recarrega sozinha. */
@@ -438,8 +457,9 @@ function criarServidor(opcoes) {
   // ── login ────────────────────────────────────────────────────────────────
   // Formulário (navegador): erro volta como 302 para /login?erro=<código>&next=...
   // Códigos: credenciais, limite, origem, campos, bloqueado. JSON (Accept/Content-Type): status e {ok,erro}.
-  function voltaAoLogin(res, codigo, next, usuario) {
+  function voltaAoLogin(res, codigo, next, usuario, espera) {
     let destino = `/login?erro=${codigo}`;
+    if (espera > 0) destino += `&espera=${Math.ceil(espera)}`; // minutos que faltam (a tela só mostra se for um número)
     if (next && next !== '/') destino += `&next=${encodeURIComponent(next)}`;
     if (usuario && usuario.length < 80) destino += `&usuario=${encodeURIComponent(usuario)}`;
     res.writeHead(302, { Location: destino, 'Cache-Control': 'no-store' });
@@ -467,7 +487,7 @@ function criarServidor(opcoes) {
     const r = await auth.verificaSenha(usuarioDigitado, String(campos.senha), ip);
     if (r.ok) {
       let s;
-      try { s = auth.criaSessao(r.usuario, req, r.colaborador); } catch (e) {
+      try { s = auth.criaSessao(r.usuario, req, r.colaborador, r.dono); } catch (e) {
         log('aviso', `Login de ${r.usuario} (ip ${ip}) não emitiu sessão: ${e.message}`);
         return json ? H.erroJson(res, e.status || 500, e.message) : voltaAoLogin(res, 'credenciais', next, usuarioDigitado);
       }
@@ -484,7 +504,7 @@ function criarServidor(opcoes) {
       log('aviso', `Login bloqueado por excesso de tentativas (ip ${ip}); libera em ${r.retryAfter} s.`);
       if (json) return H.erroJson(res, 429, r.erro, { retryAfter: r.retryAfter }, { 'Retry-After': String(r.retryAfter) });
       res.setHeader('Retry-After', String(r.retryAfter));
-      return voltaAoLogin(res, 'limite', next, usuarioDigitado);
+      return voltaAoLogin(res, 'limite', next, usuarioDigitado, r.retryAfter / 60);
     }
     if (r.trancado) {
       log('aviso', `Tentativa de login com o acesso trancado (ip ${ip}).`);
@@ -494,7 +514,7 @@ function criarServidor(opcoes) {
       log('aviso', `Login recusado (ip ${ip}): a senha temporária de um colaborador venceu.`);
       return json ? H.erroJson(res, 401, r.erro) : voltaAoLogin(res, 'vencida', next, usuarioDigitado);
     }
-    log('aviso', `Login recusado (ip ${ip}): usuário ou senha incorretos.`);
+    log('aviso', `Login recusado (ip ${ip}): ${r.campo ? `${r.campo} não confere` : 'usuário ou senha incorretos'}.`);
     if (json) return H.erroJson(res, 401, r.erro);
     return voltaAoLogin(res, 'credenciais', next, usuarioDigitado);
   }
@@ -512,6 +532,19 @@ function criarServidor(opcoes) {
     const r = await primeiroAcesso.consumir(campos && typeof campos === 'object' ? campos : {}, ip, req);
     const cab = { 'Cache-Control': 'no-store' };
     if (r.cookie) cab['Set-Cookie'] = r.cookie;
+    if (r.status === 429 && r.corpo.retryAfter) cab['Retry-After'] = String(r.corpo.retryAfter);
+    if (r.status >= 400) return H.erroJson(res, r.status, r.corpo.erro, r.corpo.retryAfter ? { retryAfter: r.corpo.retryAfter } : undefined, cab);
+    return H.enviaJson(res, r.status, r.corpo, cab);
+  }
+
+  // ── troca da senha do dono (sessão do dono; exige a senha atual) ─────────
+  async function postTrocarSenhaDono(req, res, sessao) {
+    const ip = H.ipDoPedido(req, config.proxiesConfiaveis);
+    let campos;
+    try { campos = await H.lerJson(req, 8 * 1024); } catch (e) { return H.erroJson(res, e.status || 400, e.message); }
+    const r = await primeiroAcesso.trocarSenhaDono(campos && typeof campos === 'object' ? campos : {}, ip, req, sessao);
+    const cab = { 'Cache-Control': 'no-store' };
+    if (r.cookies) cab['Set-Cookie'] = r.cookies;
     if (r.status === 429 && r.corpo.retryAfter) cab['Retry-After'] = String(r.corpo.retryAfter);
     if (r.status >= 400) return H.erroJson(res, r.status, r.corpo.erro, r.corpo.retryAfter ? { retryAfter: r.corpo.retryAfter } : undefined, cab);
     return H.enviaJson(res, r.status, r.corpo, cab);
@@ -627,6 +660,10 @@ function criarServidor(opcoes) {
   async function api(req, res, url, sessao) {
     const p = url.pathname;
     const m = req.method;
+    if (apiEmpresa(p) && ehMutacao(req) && req.headers.origin !== H.origemPropria(req, config.proxiesConfiaveis)) {
+      return H.erroJson(res, 403, 'Abra o cofre pelo endereço do próprio painel.');
+    }
+    if (p === '/api/v1/sessao-empresa' || apiEmpresa(p)) return empresa.rota(req, res, url, sessao);
     if (p === '/api/v1/cadeado' || p.startsWith('/api/v1/cadeado/')) { await cadeado.rotas(req, res, url, sessao); return undefined; }
 
     if (p.startsWith('/api/v1/tarefas') && await mesa.rota(req, res, url, sessao)) return undefined;
@@ -640,6 +677,9 @@ function criarServidor(opcoes) {
     if ((p === '/api/v1/lembretes' || p.startsWith('/api/v1/lembretes/')) && await lembretes.rotas(req, res, url, sessao)) return undefined;
 
     if ((p === '/api/v1/atualizacao' || p.startsWith('/api/v1/atualizacao/')) && await atualizacao.rotas(req, res, url, sessao)) return undefined;
+
+    if ((p === '/api/v1/integracoes' || p.startsWith('/api/v1/integracoes/')) && await integracoesVigia.rotas(req, res, url, sessao)) return undefined;
+    if ((p === '/api/v1/sentinela' || p.startsWith('/api/v1/sentinela/')) && await sentinela.rotas(req, res, url, sessao)) return undefined;
 
     if (p.startsWith('/api/v1/seguranca/') && await rondaPainel.rotas(req, res, url, sessao)) return undefined;
 
@@ -695,6 +735,12 @@ function criarServidor(opcoes) {
       return colabRotas.trocarSenha(req, res, sessao);
     }
 
+    if (p === '/api/v1/dono/senha') {
+      if (m !== 'POST') return H.erroJson(res, 405, 'Use POST com {"atual": "...", "nova": "...", "confirmacao": "..."}.');
+      if (sessao.via || sessao.papel === 'colaborador') return H.erroJson(res, 403, 'A senha do dono só é trocada pelo próprio dono, logado no painel.');
+      return postTrocarSenhaDono(req, res, sessao);
+    }
+
     if (p === '/api/v1/agents' && m === 'GET') {
       if (falhaDoRegistro(req, res, true)) return undefined;
       // Colaborador enxerga só o agente dele (o escopo já deixou passar a rota; o filtro é aqui, no handler).
@@ -723,7 +769,16 @@ function criarServidor(opcoes) {
     if (p === '/api/v1/uso') {
       if (falhaDoRegistro(req, res, true)) return undefined;
       if (m !== 'GET') return H.erroJson(res, 405, 'Use GET para ver quanto da assinatura de cada agente já foi usado.');
-      try { return H.enviaJson(res, 200, { ok: true, agentes: await uso.consultar(caixa.ehPedidoDaCaixa(req)) }); } catch (e) {
+      // Pedido da caixa: sempre o slug da caixa (a query é ignorada). Senão, `agente=<slug>` mede só aquele agente.
+      let soSlug = caixa.ehPedidoDaCaixa(req);
+      if (!soSlug) {
+        const pedido = new URL(req.url, 'http://x').searchParams.get('agente');
+        if (pedido !== null) {
+          if (!/^[A-Za-z0-9_-]{1,64}$/.test(pedido)) return H.erroJson(res, 400, 'O parâmetro agente é inválido: use só letras, números, hífen e sublinhado, até 64 caracteres.');
+          soSlug = pedido;
+        }
+      }
+      try { return H.enviaJson(res, 200, { ok: true, agentes: await uso.consultar(soSlug) }); } catch (e) {
         return H.erroJson(res, e.status || 500, `Não consegui juntar o uso das assinaturas (${e.message}).`);
       }
     }
@@ -1024,6 +1079,8 @@ function criarServidor(opcoes) {
     if (!ehColab(sessao)) return ativ;
     const copia = Object.assign({}, ativ);
     delete copia.na_fila;   // o colaborador não vê a fila de mensagens do dono
+    delete copia.travada_desde;
+    delete copia.travada_pode_reiniciar;
     vinculaPendencia(agente.slug, sessao, ativ);
     const id = (ativ.permissao && ativ.permissao.id) || (ativ.pergunta && ativ.pergunta.id) || null;
     if (!(await pendenciaEhDele(agente, sessao, id))) { delete copia.permissao; delete copia.pergunta; copia.detalhe = null; }
@@ -1118,12 +1175,21 @@ function criarServidor(opcoes) {
    * reenviado nesse meio tempo não pode concluir o que começou.
    */
   function sessaoAindaVale(req, sessao) {
-    if (!ehColab(sessao)) return true;
+    if (!ehColab(sessao)) {
+      // Caixa do agente e host não têm cookie: não há o que conferir. O dono precisa do cookie do pedido ainda abrindo a mesma sessão.
+      if (!sessao || sessao.via || sessao.papel !== 'dono') return true;
+      const d2 = auth.sessaoDoPedido(req);
+      return !!d2 && d2.papel === 'dono' && d2.usuario === sessao.usuario;
+    }
     const s2 = auth.sessaoDoPedido(req);
     return !!s2 && s2.papel === 'colaborador' && s2.colaborador_id === sessao.colaborador_id
       && s2.senha_versao === sessao.senha_versao && s2.agente === sessao.agente;
   }
   function recusaSessaoVelha(res, sessao) {
+    if (!ehColab(sessao)) {
+      log('aviso', `Pedido do dono ${sessao.usuario} recusado: a sessão deixou de valer enquanto o pedido estava em andamento (senha trocada ou sessão encerrada).`);
+      return H.erroJson(res, 401, 'Sua sessão foi encerrada (a senha do painel foi trocada). Entre de novo.');
+    }
     log('aviso', `Pedido do colaborador ${sessao.usuario} recusado: a sessão deixou de valer enquanto o corpo chegava (acesso revogado ou convite reenviado).`);
     return H.erroJson(res, 401, 'Seu acesso mudou enquanto o envio estava em andamento (foi revogado ou o convite foi reenviado). Nada foi feito. Entre de novo com o convite mais recente.');
   }
@@ -1148,9 +1214,9 @@ function criarServidor(opcoes) {
   const decodificaSeguro = (t) => { try { return decodeURIComponent(t); } catch (_) { return t; } };
   const turnos = new Map(); // slug -> { autor: { dono:true } | { colaborador_id }, misto: bool }
   const pendencias = new Map(); // slug -> { id, ok } (ok: o colaborador pode responder)
-  const autorDe = (sessao) => (sessao && sessao.papel === 'colaborador' ? { colaborador_id: sessao.colaborador_id } : { dono: true });
-  const identidadeDe = (sessao) => (sessao && sessao.papel === 'colaborador' ? `colaborador:${sessao.colaborador_id}` : 'dono');
-  const mesmoAutor = (a, b) => (a.dono ? !!b.dono : a.colaborador_id === b.colaborador_id);
+  const autorDe = (sessao) => (sessao && sessao.papel === 'colaborador' ? { colaborador_id: sessao.colaborador_id } : { dono: true, ...(sessao?.dono_id ? { dono_id: sessao.dono_id } : {}) });
+  const identidadeDe = (sessao) => (sessao && sessao.papel === 'colaborador' ? `colaborador:${sessao.colaborador_id}` : (sessao?.dono_id ? 'dono:' + sessao.dono_id : 'dono'));
+  const mesmoAutor = (a, b) => (a.dono ? !!b.dono && a.dono_id === b.dono_id : a.colaborador_id === b.colaborador_id);
   /**
    * Só a execução efetiva de um envio chama isto (nunca a devolução do cache de um cliente_id repetido).
    * `r` é a resposta do envio: com `r.corpo.fila` a mensagem só entrou na fila. Turno novo, turno que muda de autor
@@ -1215,6 +1281,10 @@ function criarServidor(opcoes) {
     const cid = corpo.cliente_id;
     if (cid != null && cid !== '' && !(typeof cid === 'string' && RX_CLIENTE_ID.test(cid))) {
       return H.erroJson(res, 400, `O "cliente_id" veio como ${JSON.stringify(String(cid).slice(0, 80))}, que não vale: use de 8 a 64 caracteres entre letras, números, "-" e "_". Nada foi enviado.`);
+    }
+    // Antes da anonimização: a tabela pode trocar o prefixo numérico do token e a recusa de conversa.js não casaria mais.
+    if (corpo.tela === true && typeof corpo.text === 'string' && RX_TOKEN_NO_TEXTO.test(corpo.text)) {
+      return H.erroJson(res, 400, 'Cole o token do Telegram na conversa principal do agente, fora da Tela.', { codigo: 'TELA_TOKEN' });
     }
     // Anonimizar: TODO texto que chega ao agente passa pelo filtro, inclusive "//" (vira texto), comando de barra com
     // argumentos e legenda de anexo. Só fica de fora o comando que o Web executa e que não leva texto ao agente.
@@ -1431,6 +1501,8 @@ function criarServidor(opcoes) {
   // ── despacho ─────────────────────────────────────────────────────────────
   const quemDoProxy = (sessao, req) => (sessao.papel === 'colaborador' ? { colaborador_id: sessao.colaborador_id, valeAinda: () => sessaoAindaVale(req, sessao) } : {});
 
+  let ultimoErroAssetlinks = null;
+
   async function tratar(req, res) {
     let url;
     try { url = new URL(req.url, 'http://local'); } catch (_) { return H.paginaErro(res, 400, 'Endereço inválido', 'Não entendi o endereço pedido.'); }
@@ -1495,6 +1567,22 @@ function criarServidor(opcoes) {
       return H.paginaErro(res, 404, 'Página não encontrada', 'Esse endereço não existe neste servidor.');
     }
 
+    // Digital Asset Links do app Android (TWA): público, sem sessão. Arquivo ausente = 404 sem log (quem não gerou o app).
+    if ((m === 'GET' || m === 'HEAD') && p === '/.well-known/assetlinks.json') {
+      const r = lerAssetlinks(config.assetlinksArquivo, { uidsAceitos: config.assetlinksUidsAceitos });
+      if (r.corpo === undefined) {
+        // O mesmo erro só entra no log uma vez (um GET anônimo repetido não enche o log); erro novo entra de novo.
+        if (r.erro && r.erro !== ultimoErroAssetlinks) log('erro', r.erro);
+        ultimoErroAssetlinks = r.erro || null;
+        return H.paginaErro(res, 404, 'Página não encontrada', 'Esse endereço não existe neste servidor.');
+      }
+      ultimoErroAssetlinks = null;
+      const buf = Buffer.from(r.corpo, 'utf8');
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Length': buf.length });
+      res.end(m === 'HEAD' ? undefined : buf);
+      return undefined;
+    }
+
     if (p === '/login' && m === 'GET') {
       const ja = auth.sessaoDoPedido(req);
       if (ja) { res.writeHead(302, { Location: destinoDaSessao(ja, proximoSeguro(url.searchParams.get('next'))) }); return res.end(); }
@@ -1525,6 +1613,11 @@ function criarServidor(opcoes) {
     if (p === '/api/v1/anonimizar/docs.md' && (m === 'GET' || m === 'HEAD')) { rotasAnonimizar.servirDocs(res); return undefined; }
     // O índice do manual também é público (o agente lê sem credencial, como as outras docs.md).
     if (p === '/api/v1/manual/docs.md' && (m === 'GET' || m === 'HEAD')) return servirManual(req, res, m, 'README');
+    if (sessao?.papel === 'dono' && !sessao.via && ehMutacao(req)) {
+      // Apenas o método, a família da rota e o resultado. Texto, valores e URLs de consulta ficam fora da auditoria.
+      const recurso = p.match(/^\/(api\/v1\/)?([a-z][a-z-]{0,31})(?:\/|$)/)?.[2] || 'painel';
+      res.once('finish', () => log('info', `Auditoria do dono ${sessao.usuario}: ${m} ${recurso}, HTTP ${res.statusCode}.`));
+    }
     if (sessao && !sessao.via) {
       // O cookie de papel só serve para a tela esconder o que não é do colaborador; aqui ele se conserta sozinho.
       if (H.parseCookies(req.headers.cookie).dgclaw_papel !== sessao.papel) res.setHeader('Set-Cookie', auth.cookiePapel(sessao.papel, req));
@@ -1585,8 +1678,9 @@ function criarServidor(opcoes) {
         if (RX_SLUG_ROTA.test(slugPainel)) marcaAutor(slugPainel, sessao, null);
       }
       const quemP = quemDoProxy(sessao, req);
-      // Dono com Face ID ligado: como o colaborador, o Web lê o corpo antes e só então abre a conexão com o painel (o painel age quando o corpo termina).
-      if (!sessao.via && !quemP.colaborador_id && cadeado.ligado(req, sessao)) quemP.lerCorpoAntes = true;
+      // Dono por cookie (com ou sem Face ID): como o colaborador, o Web lê o corpo antes, confere a sessão (req.dgRevalidar) e só então
+      // abre a conexão com o painel. Sem isso, uma escrita iniciada antes da troca de senha terminaria depois dela.
+      if (!sessao.via && !quemP.colaborador_id) quemP.lerCorpoAntes = true;
       // O dono também inicia/cancela o login da conta de IA pelo painel do agente, sem passar pelas rotas /login do Web:
       // aqui respeita a reserva do colaborador e invalida a autoria dele (web/lib/conta-colaborador.js).
       if (!ehColab(sessao) && !sessao.via && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(m) && /^\/api\/provedor(\/|$)/i.test(pp[2])) {
@@ -1636,7 +1730,7 @@ function criarServidor(opcoes) {
 
     if (p === '/trocar-senha' && (m === 'GET' || m === 'HEAD')) {
       if (!sessao) return semSessaoPagina(req, res, url);
-      if (sessao.papel !== 'colaborador') { res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' }); return res.end(); }
+      if (sessao.via) { res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' }); return res.end(); }
       if (!servirArquivo(req, res, path.join(config.publicDir, 'trocar-senha.html'), 'no-store')) {
         log('erro', `A tela de trocar senha não está instalada: falta ${path.join(config.publicDir, 'trocar-senha.html')}.`);
         H.paginaErro(res, 500, 'Tela não instalada', 'O arquivo da tela de trocar senha não foi encontrado no servidor. Reinstale o Prumo da Locadora Web.');
@@ -1644,6 +1738,17 @@ function criarServidor(opcoes) {
       return undefined;
     }
 
+    if (p === '/empresa.html') return H.paginaErro(res, 404, 'Endereço indisponível', 'Abra Recursos da empresa pelo menu do Admin.');
+    if (p === '/empresa' && (m === 'GET' || m === 'HEAD')) {
+      res.setHeader('Content-Security-Policy', "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'");
+      res.setHeader('X-Frame-Options', 'DENY');
+      if (!sessao) return semSessaoPagina(req, res, url);
+      if (sessao.via || sessao.papel !== 'dono') return H.erroJson(res, 403, 'Entre com a conta do dono.');
+      if (!servirArquivo(req, res, path.join(config.publicDir, 'empresa.html'), 'no-store')) {
+        H.paginaErro(res, 500, 'Tela indisponível', 'Confira a instalação do Prumo da Locadora Web.');
+      }
+      return undefined;
+    }
     if ((p === '/colaboradores' || p === '/colaboradores/') && (m === 'GET' || m === 'HEAD')) {
       if (!sessao) return semSessaoPagina(req, res, url);
       if (!servirArquivo(req, res, path.join(config.publicDir, 'colaboradores.html'), 'no-store')) {
@@ -1763,6 +1868,7 @@ function criarServidor(opcoes) {
     if (m === 'GET' || m === 'HEAD') {
       const arq = arquivoPublico(p);
       if (arq) {
+        if (path.basename(arq) === 'empresa.html') return H.paginaErro(res, 404, 'Endereço indisponível', 'Abra o cofre pelo menu do Admin.');
         const ehHtml = arq.endsWith('.html');
         const livre = ['login.html', 'primeiro-acesso.html'].includes(path.basename(arq));
         if (ehHtml && !livre && !sessao) return semSessaoPagina(req, res, url);
@@ -1825,7 +1931,7 @@ function criarServidor(opcoes) {
 
   // ── socket de administração do host ──────────────────────────────────────────
   // O comando `prumo colaborador` (root, no servidor) fala com o Web por um socket Unix em <dataDir>/admin.sock
-  // (pasta 0700, socket 0600). Só atende /api/v1/colaboradores*; a sessão é a do dono, sem cookie. Quem chega por ele já
+  // (pasta 0700, socket 0600). Atende colaboradores e o catálogo da empresa; a sessão é a do dono, sem cookie. Quem chega por ele já
   // é root no servidor, e nenhum agente, caixa ou colaborador consegue abrir esse arquivo.
   const caminhoSocketAdmin = path.join(config.dataDir, 'admin.sock');
   const sessaoDoHost = () => ({ usuario: auth.usuario, via: 'host', papel: 'dono' });
@@ -1834,8 +1940,33 @@ function criarServidor(opcoes) {
       let url;
       try { url = new URL(req.url, 'http://local'); } catch (_) { return H.erroJson(res, 400, 'Não entendi o endereço pedido.'); }
       const p = url.pathname;
+      if (p === '/api/v1/donos') {
+        if (req.method === 'GET') return H.enviaJson(res, 200, { donos: auth.donos.lista() });
+        if (req.method !== 'POST') return H.erroJson(res, 405, 'Use GET ou POST no socket privado.');
+        const dados = await H.lerJson(req, 8192);
+        try {
+          if (dados.acao === 'adicionar') {
+            if (typeof dados.senha !== 'string' || dados.senha.length < 12 || dados.senha.length > 512) return H.erroJson(res, 400, 'Use uma senha de 12 a 512 caracteres.');
+            const email = colaboradores.normalizaEmail(dados.email);
+            const hash = await auth.gerarHash(dados.senha);
+            if (colaboradores.porEmailAtivo(email)) return H.erroJson(res, 409, 'Revogue o vínculo de colaborador antes de cadastrar o dono.');
+            auth.donos.adicionar(email, hash);
+          } else if (dados.acao === 'revogar') {
+            const id = auth.donos.revogar(dados.email);
+            proxy.revalidar();
+            await cadeado.removerDoTitular(id ? 'dono:' + id : 'dono');
+          } else return H.erroJson(res, 400, 'Escolha adicionar ou revogar.');
+          log('info', `Administração local pelo socket: ${dados.acao} dono ${String(dados.email).trim().toLowerCase()}.`);
+          return H.enviaJson(res, 200, { donos: auth.donos.lista() });
+        } catch (e) {
+          return H.erroJson(res, e.status || 503, e.status ? e.message : 'Confira o cadastro, o disco e as permissões do Web.');
+        }
+      }
+      if (p === '/api/v1/empresa' || p === '/api/v1/empresa/skill' || p === '/api/v1/empresa/docs.md') {
+        return empresa.rota(req, res, url, { usuario: 'host (socket privado)', papel: 'dono' });
+      }
       if (p !== '/api/v1/colaboradores' && !p.startsWith('/api/v1/colaboradores/')) {
-        return H.erroJson(res, 404, `Este canal do servidor só atende /api/v1/colaboradores (recebi ${req.method} ${p.slice(0, 120)}). As outras rotas são do painel, no navegador.`);
+        return H.erroJson(res, 404, `Este canal do servidor só atende /api/v1/colaboradores e o catálogo /api/v1/empresa (recebi ${req.method} ${p.slice(0, 120)}). As outras rotas são do painel, no navegador.`);
       }
       if (falhaDoRegistro(req, res, true)) return undefined;
       if (await colabRotas.tratar(req, res, url, sessaoDoHost())) return undefined;
@@ -1872,7 +2003,7 @@ function criarServidor(opcoes) {
   }
 
   return {
-    servidor, servidorAdmin, caminhoSocketAdmin, config, registro, auth, colaboradores, cadeado, contaColab, proxy, midia, conversa, anonimizar, filtroAnon, log, caixa, push, lembretes, avisos, chavesApi, diagnostico, estados, vigiaAtencao, prefsAtencao,
+    servidor, servidorAdmin, caminhoSocketAdmin, config, registro, auth, colaboradores, cadeado, contaColab, proxy, midia, conversa, anonimizar, filtroAnon, log, caixa, push, lembretes, avisos, chavesApi, diagnostico, estados, vigiaAtencao, vigiaSaudeRetida, prefsAtencao, integracoesVigia, sentinela,
     ouvir(porta, host) {
       return new Promise((resolve, reject) => {
         servidor.once('error', reject);
@@ -1882,12 +2013,16 @@ function criarServidor(opcoes) {
           lembretes.iniciar();
           avisos.iniciar();
           vigiaAtencao.iniciar();
+          vigiaSaudeRetida.iniciar();
+          integracoesVigia.iniciar();
+          sentinela.iniciar();
+          if (vigiaYoutube) vigiaYoutube.iniciar();
           if (opcoes.semSocketAdmin) return resolve(servidor.address());
           return abreSocketAdmin().then(() => resolve(servidor.address()));
         });
       });
     },
-    fechar() { return cadeado.aguardar().catch(() => {}).then(() => new Promise((resolve) => { caixa.parar(); lembretes.parar(); avisos.parar(); vigiaAtencao.parar(); proxy.fecharTudo(); anonimizar.encerrar(); servidorAdmin.closeAllConnections(); servidorAdmin.close(); servidor.closeAllConnections && servidor.closeAllConnections(); servidor.close(() => resolve()); })); },
+    fechar() { return cadeado.aguardar().catch(() => {}).then(() => new Promise((resolve) => { empresa.parar(); caixa.parar(); lembretes.parar(); avisos.parar(); vigiaAtencao.parar(); vigiaSaudeRetida.parar(); integracoesVigia.parar(); sentinela.parar(); if (vigiaYoutube) vigiaYoutube.parar(); proxy.fecharTudo(); anonimizar.encerrar(); servidorAdmin.closeAllConnections(); servidorAdmin.close(); servidor.closeAllConnections && servidor.closeAllConnections(); servidor.close(() => resolve()); })); },
   };
 }
 

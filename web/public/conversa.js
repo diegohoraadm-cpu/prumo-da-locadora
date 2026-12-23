@@ -20,16 +20,27 @@ const $ = id => document.getElementById(id);
 
 /* Regras puras da conversa (conversa-puro.js). Se o arquivo não carregar, a tela segue de pé com
    versões mínimas que não separam nada: o render não pode quebrar por causa de um arquivo auxiliar. */
-const PURO = window.DGConversaPuro || (() => {
-  console.warn('conversa-puro.js não carregou (a página não encontrou /conversa-puro.js). A conversa abre, mas o áudio transcrito aparece sem o ícone de microfone, os avisos fechados não descansam e o Reiniciar não confirma a volta do agente. Recarregue a página; se persistir, confira se o arquivo existe em web/public.');
-  return {
+const PURO = (() => {
+  const reserva = {
     avisoDescansando: () => false,
     registraFechamento: mapa => mapa || {},
     separaAudio: texto => ({ audio: false, texto: String(texto == null ? '' : texto) }),
     textoDaFala: texto => String(texto),
     avaliaVolta: () => ({ acao: 'indeterminado' }),
+    opcoesGravador: mime => [mime ? { mimeType: mime } : null, null],
+    falhaTranscricao: ({ tipo, status, erro } = {}) => ({
+      msg: erro || (tipo === 'http' ? 'a API respondeu ' + status + ' sem explicar o motivo' : 'falha no envio do áudio (' + tipo + ')'),
+    }),
     baixarNoPwaIos: async url => { window.open(url + (url.includes('?') ? '&' : '?') + 'baixar=1', '_blank', 'noopener'); return { via: 'aba' }; },
   };
+  // a reserva vale função por função: um conversa-puro.js antigo no cache não derruba as funções novas
+  if (!window.DGConversaPuro) {
+    console.warn('conversa-puro.js não carregou (a página não encontrou /conversa-puro.js). A conversa abre, mas o áudio transcrito aparece sem o ícone de microfone, os avisos fechados não descansam e o Reiniciar não confirma a volta do agente. Recarregue a página; se persistir, confira se o arquivo existe em web/public.');
+  } else {
+    const faltam = Object.keys(reserva).filter(k => !(k in window.DGConversaPuro));
+    if (faltam.length) console.warn('conversa-puro.js está sem: ' + faltam.join(', ') + '. Essas funções usaram a versão mínima de reserva (provável arquivo antigo no cache do navegador; recarregar a página resolve).');
+  }
+  return Object.assign({}, reserva, window.DGConversaPuro || {});
 })();
 
 /* ── Partida: quem é o agente desta página? ───────────────────────────────
@@ -78,6 +89,9 @@ function antecipaHistorico(slug) {
   historicoAntecipado.catch(() => {});
 }
 
+/* Ida ao login: embutida na Tela, quem navega é a janela de cima. */
+function irParaLogin(url) { const t = window.DGConversaTela; if (t && t.ativo) t.navega(url); else location.href = url; }
+
 async function boot() {
   let d = null;
   const slugCedo = slugDaUrl();
@@ -85,7 +99,7 @@ async function boot() {
   try {
     const r = await fetch('/api/v1/agents', { cache: 'no-store' });
     if (r.status === 401) {
-      location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search);
+      irParaLogin('/login?next=' + encodeURIComponent(location.pathname + location.search));
       return;
     }
     try { d = await r.json(); } catch (e) { d = null; }
@@ -228,6 +242,8 @@ if (COLAB) for (const id of ['btnMesa', 'btnLembretes', 'btnNaoLida', 'trocaBaix
     if (el) el.href = window.DGMenuLado.comAgente(href, AGENTE.id);
   });
 })();
+/* Em tela larga a Mesa abre AO LADO da conversa (mesa-lado.js); em tela estreita o botão navega como sempre. */
+if (window.DGMesaLado) window.DGMesaLado.inicia({ slug: AGENTE.id, colaborador: COLAB });
 if (window.campoCofre) window.campoCofre.configurar({ agente: AGENTE.id, nome: AGENTE.nome });
 
 /* Anonimizar documentos (docs/ANONIMIZAR.md). Com a opção ligada para este agente: o selo no cabeçalho leva à tela,
@@ -249,7 +265,7 @@ const API_ANON = '/api/v1/anonimizar/' + encodeURIComponent(AGENTE.id);
     })
     .catch(e => console.warn('anonimizar: não consegui ler a configuração (' + e.message + ').'));
 })();
-if (window.DGOnboarding) window.DGOnboarding.iniciar({ agente: AGENTE, enviar: texto => new Promise((resolve, reject) => { enviarTexto(texto, null, { aoEntregar: (ok, motivo) => ok ? resolve() : reject(new Error(motivo || 'O Admin não recebeu a mensagem.')) }); }), refazer: () => render({ semRolar: true }) });
+if (window.DGOnboarding) window.DGOnboarding.iniciar({ agente: AGENTE, enviar: texto => new Promise((resolve, reject) => { enviarTexto(texto, null, { gestoEm: Date.now(), aoEntregar: (ok, motivo) => ok ? resolve() : reject(new Error(motivo || 'O Admin não recebeu a mensagem.')) }); }), refazer: () => render({ semRolar: true }) });
 if (window.DGBarra && !COLAB) window.DGBarra.liga(entrada, { url: API + '/comandos' });   // lista de comandos ao digitar /
 let novasAbaixo = 0, setaVisivel = false;   // a seta pro fim e o contador dela
 /* mp3 de 0,08s em silêncio: é o que destrava o áudio no iOS dentro do gesto. */
@@ -343,6 +359,9 @@ function atvFrase(est) {
     return { nome: nome + ' parado: o login expirou' + (h ? ' às ' + h : ''), acao: '', classe: 'atv-cinza',
              titulo: est.motivo || '' };
   }
+  if (est.alerta === 'fila_travada') {
+    return { nome: nome + ' sem receber mensagens', acao: est.motivo || '', classe: 'atv-alerta atv-travada', titulo: est.motivo || '' };
+  }
   if (est.estado === 'sem_sinal') {
     const h = atvHora(est.ultimo_sinal);
     return { nome: nome + ' sem sinal' + (h ? ' desde ' + h : ''), acao: '', classe: 'atv-cinza',
@@ -378,6 +397,9 @@ function pintaAtividade() {
   const est = foto && foto.agentes ? foto.agentes[AGENTE.id] : null;
   // sem o stream aberto a foto está velha: não acusa trabalho
   const mostra = !!est && est.estado !== 'ocioso' && streamAberto;
+  // sem sinal, sem login ou login vencido não é trabalho: o brilho azul da Tela fica apagado
+  const trabalhando = mostra && est.estado !== 'sem_sinal' && est.alerta !== 'sem_login' && est.alerta !== 'login_expirado';
+  if (window.DGConversaTela) window.DGConversaTela.avisaOcupado(trabalhando);
   if (atividadeEl.hidden === mostra) {
     // a faixa entra e sai do fluxo e a área de mensagens muda de altura: o
     // observador de rolagem (acima) mantém quem estava no fim no fim e quem lia lá em cima parado
@@ -1003,6 +1025,7 @@ function pcDesenha(pedido, abrindo) {
 
 async function pcDecide(decisao) {
   if (pc.ocupado || pc.decidido) return;
+  if (NA_TELA) { mostraSempre(fAviso, 'Responda a esse pedido de permissão na conversa principal do agente, fora da Tela.'); return; }
   pc.ocupado = true; pc.erro = '';
   pcSincroniza();
   try {
@@ -1163,6 +1186,7 @@ function pqDesenha(perg, abrindo) {
 
 async function pqEnvia(perg, cancelar) {
   if (pq.ocupado || pq.feito) return;
+  if (NA_TELA) { mostraSempre(fAviso, 'Responda a essa pergunta na conversa principal do agente, fora da Tela.'); return; }
   if (!cancelar && !pqCompleto(perg)) return;
   const body = cancelar ? { tool_use_id: pq.id, cancelar: true } : {
     tool_use_id: pq.id,
@@ -1252,13 +1276,14 @@ let filaReavalia = null;
 
 /* O estado de descanso da tela depende do stream: sem ele as mensagens novas
    não chegam sozinhas, e a pessoa precisa ler isso (sem animação nenhuma). */
-const ESTADOS_CONEXAO = ['pronto', 'conectando…', 'reconectando…', 'conferindo agente…', 'agente sem sinal', 'esperando a sua permissão', 'esperando a sua resposta'];
+const ESTADOS_CONEXAO = ['pronto', 'conectando…', 'reconectando…', 'conferindo agente…', 'agente sem sinal', 'esperando a sua permissão', 'esperando a sua resposta', 'sem receber mensagens'];
 function estadoOcioso() {
   if (!streamAberto) return setEstado(jaConectou ? 'reconectando…' : 'conectando…');
   const est = window.atividadeFoto?.agentes?.[AGENTE.id];
   if (!est) return setEstado('conferindo agente…');
   if (est.alerta === 'permissao') return setEstado('esperando a sua permissão');
   if (est.alerta === 'pergunta') return setEstado('esperando a sua resposta');
+  if (est.alerta === 'fila_travada') return setEstado('sem receber mensagens', true);
   setEstado(est.estado === 'sem_sinal' ? 'agente sem sinal' : 'pronto', est.estado === 'sem_sinal');
 }
 
@@ -1328,6 +1353,25 @@ function fechaFaixaAviso() {
 }
 /* Resultado de uma ação do dono (ex.: Parar): sempre aparece, sem passar pelo histórico de avisos dispensados. */
 const mostraSempre = (el, t) => faixa(el, t);
+/* Conversa ao lado da Tela: decidido pela própria URL, não pelo módulo conversa-tela.js. Se a URL é de Tela e o
+   módulo não carregou, o envio é bloqueado em vez de sair como conversa normal (sem tela="1" no envelope). */
+const NA_TELA = window.self !== window.top && (q => q.get('embutida') === '1' && q.get('contexto') === 'tela')(new URLSearchParams(location.search));
+const LIMITE_ENVIO_TELA_MS = 60000;
+/* Vale para todo envio da conversa ao lado da Tela (campo, anexos, voz). `gestoEm` é o instante do gesto do dono
+   (Enter, seta, enviar a gravação) que originou ESTE item, guardado no próprio item: o dono pode ter mudado de
+   página enquanto o envio esperava, e um gesto de outro item não renova o prazo deste. */
+function bloqueioDaTela(gestoEm) {
+  if (!NA_TELA) return false;
+  if (!window.DGConversaTela) {
+    mostraSempre(fAviso, 'A conversa da Tela não carregou por completo. Recarregue a página.');
+    return true;
+  }
+  if (Date.now() - (gestoEm || 0) > LIMITE_ENVIO_TELA_MS) {
+    mostraSempre(fAviso, 'O envio demorou. Confira a página na Tela e envie de novo.');
+    return true;
+  }
+  return false;
+}
 const mostraAviso = t => {
   if (t && PURO.avisoDescansando(avisosFechados(), t, Date.now())) return;
   faixa(fAviso, t);
@@ -1580,7 +1624,7 @@ async function api(url, opt) {
       throw new Error('o app não respondeu (' + (e.message || 'sem rede') + ')');
     }
     if (r.status === 401) {
-      location.href = '/login?next=' + encodeURIComponent(AQUI);
+      irParaLogin('/login?next=' + encodeURIComponent(AQUI));
       throw new Error('sessão expirada');
     }
     let d = null;
@@ -1629,7 +1673,8 @@ function metaPendente(p) {
   if (p.estado === 'enviada') {
     if (p.fila && TR) {
       const est = window.atividadeFoto && window.atividadeFoto.agentes ? window.atividadeFoto.agentes[AGENTE.id] : null;
-      const t = TR.textoFila(p.fila, !!est && est.alerta === 'permissao', p.filaEm, atvAgoraMs());
+      const travada = est && est.alerta === 'fila_travada' ? { podeReiniciar: est.travada_pode_reiniciar } : null;
+      const t = TR.textoFila(p.fila, !!est && est.alerta === 'permissao', p.filaEm, atvAgoraMs(), travada);
       if (t) return `<span class="meta fila" title="entregue ao agente, que ainda não chegou nela">${dsIcone('check')} ${esc(p.hhmm)} · ${esc(t)}</span>`;
     }
     return `<span class="meta" title="entregue">${dsIcone('check')} ${esc(p.hhmm)}</span>`;
@@ -2298,7 +2343,8 @@ function enviaPergunta(lim, b) {
     if (ok) enviaAoVisual(alvo, { tipo: 'pergunta-ok', id });
     else recusaPergunta(alvo, id, 'envio', 'Não consegui mandar: ' + motivo);
   };
-  enviarTexto('[do visual ' + tituloDoEnvio(est) + '] ' + texto, null, { aoEntregar })
+  // a pergunta do visual nasce de um clique do dono agora
+  enviarTexto('[do visual ' + tituloDoEnvio(est) + '] ' + texto, null, { aoEntregar, gestoEm: Date.now() })
     .catch(e => console.warn('visual ' + est.md.id + ': o envio da pergunta falhou:', e));
   if (est.cheia) fechaTelaVisual();
 }
@@ -2560,6 +2606,9 @@ let geracaoJanela = 0;
 
 const menorEp = () => msgs.reduce((m, x) => Math.min(m, x.ep), Infinity);
 
+/* Texto da faixa de erro posto pelo último carregar() que falhou (null se não há). */
+let erroDoCarregar = null;
+
 /* Devolve true se a página chegou e foi aplicada. */
 async function carregar(primeiraVez) {
   let ok = false;
@@ -2573,7 +2622,9 @@ async function carregar(primeiraVez) {
       }
     }
     if (!d) d = await api(API + '/messages?limit=' + PAGINA);
-    const novas = d.msgs || [];
+    // resposta sem a lista (corpo interrompido no meio) é falha: não aplica nem limpa a faixa de erro
+    if (!d || !Array.isArray(d.msgs)) throw new Error('a resposta do histórico chegou incompleta');
+    const novas = d.msgs;
     if (primeiraVez || !msgs.length) {
       geracaoJanela++;
       msgs = novas;
@@ -2598,8 +2649,19 @@ async function carregar(primeiraVez) {
       try { f([]); } catch (e) { console.warn('ouvinte de chegada falhou:', e); }
     }
     ok = true;
+    // a conexão voltou: tira a faixa de erro, mas só se ainda for a que o carregar() pôs
+    if (erroDoCarregar && (fErro.querySelector('.txt').textContent || '').indexOf(erroDoCarregar) === 0) mostraErro('');
+    erroDoCarregar = null;
   } catch (e) {
-    mostraErro('Não consegui carregar a conversa: ' + e.message);
+    const jaCarregou = carregouUmaVez;
+    if (fErro.querySelector('#audioTentar')) {
+      // a faixa é a do áudio pendente: sobrescrever apagaria o único caminho para reenviar
+      erroDoCarregar = null;
+      console.warn('Não consegui carregar a conversa (' + e.message + '); a faixa do áudio com "Tentar de novo" foi preservada.');
+    } else {
+      erroDoCarregar = 'Não consegui carregar a conversa: ' + e.message;
+      mostraErro(erroDoCarregar + (jaCarregou ? ' Tento de novo sozinho quando a conexão voltar.' : ''));
+    }
     if (!carregouUmaVez) { carregouUmaVez = true; render(); }
   }
   return ok;
@@ -2807,6 +2869,8 @@ document.addEventListener('visibilitychange', () => {
 let precisaRecarregar = false, recargaTimer = null;
 
 function podeRecarregar() {
+  // texto digitado ou formulário aberto na Mesa ao lado também se perderia na recarga
+  if (window.DGMesaLado && window.DGMesaLado.rascunhoNoQuadro()) return false;
   return telaOciosa() && !anexos.length && !entrada.value.trim() &&
          !pendentes.some(p => p.estado === 'enviando' || p.estado === 'falhou' ||
                               p.estado === 'fila');
@@ -3119,6 +3183,7 @@ const MAX_ANEXOS = 10;          // teto de arquivos por mensagem
 const SUBIDAS_JUNTAS = 2;       // em paralelo, sem afogar o 4G do iPhone
 let seqAnexo = 0;
 let enviarQuandoSubir = false;  // Enter apertado com anexo ainda subindo
+let gestoAnexosEm = 0;           // instante desse Enter: pertence aos anexos que esperam, não à janela
 
 /* Sobe um anexo (ou tenta de novo). Resposta de tentativa velha, ou de anexo
    já removido, não mexe em nada. */
@@ -3151,7 +3216,7 @@ function subirAnexo(a) {
   };
   xhr.onload = () => {
     if (xhr.status === 401) {
-      location.href = '/login?next=' + encodeURIComponent(AQUI);
+      irParaLogin('/login?next=' + encodeURIComponent(AQUI));
       return;
     }
     let d = null;
@@ -3225,7 +3290,7 @@ function tocaSubidas() {
 
 /* Enter com anexos. Tudo pronto: manda já. Algum falhou: não manda, explica.
    Algum ainda subindo: manda sozinho quando o último terminar. */
-function enviarComAnexos() {
+function enviarComAnexos(gestoEm) {
   const falhos = anexos.filter(a => a.estado === 'falhou');
   if (falhos.length) {
     mostraErro('A mensagem não saiu: ' + (falhos.length === 1
@@ -3234,8 +3299,9 @@ function enviarComAnexos() {
       '. Toque em "tentar de novo" no cartão, ou tire no X, e envie de novo.');
     return;
   }
-  if (anexos.every(a => a.estado === 'pronto')) { despachaAnexos(); return; }
+  if (anexos.every(a => a.estado === 'pronto')) { despachaAnexos(gestoEm); return; }
   enviarQuandoSubir = true;
+  gestoAnexosEm = gestoEm;
   mostraErro('');
   pintaInfoAnexos();
   setEstado('esperando os anexos subirem…');
@@ -3243,8 +3309,15 @@ function enviarComAnexos() {
 
 /* Tudo subiu: o chip esvazia e vira um balão com o texto e as prévias. As URLs
    locais das prévias passam pro balão (ele é que as libera depois). */
-function despachaAnexos() {
+function despachaAnexos(gestoEm) {
+  if (gestoEm === undefined) gestoEm = gestoAnexosEm;   // veio do fim do upload
   enviarQuandoSubir = false;
+  gestoAnexosEm = 0;
+  if (bloqueioDaTela(gestoEm)) {
+    // o texto e os anexos ficam no campo, e o dono envia de novo
+    estadoOcioso();
+    return;
+  }
   const lista = anexos.map(a => ({ id: a.id, kind: a.kind, nome: a.nome, path: a.path,
                                    bytes: a.bytes, previa: a.semPrevia ? null : a.url }));
   for (const a of anexos) if (a.semPrevia && a.url) URL.revokeObjectURL(a.url);
@@ -3254,7 +3327,7 @@ function despachaAnexos() {
   entrada.value = '';
   ajustaCampo();
   vozNoCampo = false;
-  enviarTexto(t, lista);
+  enviarTexto(t, lista, { gestoEm });
 }
 
 btnAnexo.onclick = () => {
@@ -3530,7 +3603,7 @@ function abreMenu(abrir) {
   menu.classList.toggle('abre', abrir);
   overlayMenu.classList.toggle('abre', abrir);
 }
-$('btnMenu').onclick = () => { destravarAudio(); abreMenu(true); };
+$('btnMenu').onclick = () => { destravarAudio(); if (!window.DGMenuLado.alternaMenuFixo()) abreMenu(true); };
 $('btnFechaMenu').onclick = () => abreMenu(false);
 overlayMenu.onclick = () => abreMenu(false);
 document.addEventListener('keydown', ev => {
@@ -3696,9 +3769,33 @@ function pintaTrocaBaixo() {
 function centralizaTrocaBaixo() {
   const baixo = $('trocaBaixo'), atual = baixo && baixo.querySelector('.atual');
   if (atual && baixo.clientWidth) baixo.scrollLeft = atual.offsetLeft - (baixo.clientWidth - atual.offsetWidth) / 2;
+  if (baixo) confereSombraTroca();
+}
+// sombra na borda do lado que ainda tem agente escondido (mesmo padrão .tem-esq/.tem-dir da faixa de ferramentas)
+function confereSombraTroca() {
+  const baixo = $('trocaBaixo');
+  if (!baixo) return;
+  const max = baixo.scrollWidth - baixo.clientWidth;
+  baixo.classList.toggle('tem-esq', baixo.scrollLeft > 2);
+  baixo.classList.toggle('tem-dir', max > 2 && baixo.scrollLeft < max - 2);
+}
+// roda do mouse vertical vira rolagem para o lado, só quando há overflow horizontal e o deltaY domina
+function rodaViraLado(el) {
+  if (!el) return;
+  el.addEventListener('wheel', ev => {
+    // Ctrl + roda é o zoom do navegador; deltaMode 1 = linhas, 2 = páginas
+    if (ev.ctrlKey || el.scrollWidth <= el.clientWidth + 1 || Math.abs(ev.deltaY) <= Math.abs(ev.deltaX)) return;
+    ev.preventDefault();
+    el.scrollLeft += ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? el.clientWidth : 1);
+  }, { passive: false });
 }
 pintaTrocaBaixo();
 window.addEventListener('resize', centralizaTrocaBaixo);
+if ($('trocaBaixo')) {
+  $('trocaBaixo').addEventListener('scroll', confereSombraTroca, { passive: true });
+  rodaViraLado($('trocaBaixo'));
+}
+rodaViraLado($('tools'));
 // ?texto=... chega do painel (ex.: "editar" numa rotina): o pedido já vem escrito no campo, sem
 // enviar sozinho, e o parâmetro sai da barra para não reaparecer ao recarregar.
 try {
@@ -3817,6 +3914,13 @@ async function comecaGravar() {
                'No iPhone use o Safari, ou escreva no campo de texto.');
     return;
   }
+  // a lista de opções sai antes de abrir o microfone: se der erro aqui, não sobra trilha aberta
+  let opcoes;
+  try { opcoes = PURO.opcoesGravador(mime); } catch (e) {
+    mostraErro('Não consegui preparar a gravação (' + e.message + ').');
+    setEstado('erro no microfone', true);
+    return;
+  }
   mostraErro('');
   setEstado('pedindo o microfone…');
   let stream;
@@ -3844,10 +3948,15 @@ async function comecaGravar() {
   }
   const g = { stream: stream, rec: null, pedacos: [], mime: mime, inicio: 0, parado: false,
               erro: null, blob: null, aoParar: null };
-  let r;
-  try {
-    r = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-  } catch (e) {
+  let r = null, erroGravador = null;
+  // 48 kbps (voz): o áudio sem limite chegava a 16 MB e o 4G do iPhone não terminava de subir.
+  // Se o navegador recusar a opção, tenta de novo sem ela, e só então cai no erro.
+  for (const op of opcoes) {
+    try { r = op ? new MediaRecorder(stream, op) : new MediaRecorder(stream); erroGravador = null; break; }
+    catch (e) { erroGravador = e; }
+  }
+  if (!r) {
+    const e = erroGravador || new Error('erro desconhecido');
     soltaMicrofone(g);
     mostraErro('Não consegui iniciar a gravação (' + e.message + ').');
     setEstado('erro no microfone', true);
@@ -3934,6 +4043,7 @@ function paraGravacao() {
 async function paraEEnvia(direto) {
   micAbrindo = false;
   if (!gravando && !gravacao) return;   // dois toques no parar: o segundo não faz nada
+  const gestoEm = Date.now();
   const blob = await paraGravacao();
   gravando = false;
   pintaMic();
@@ -3944,7 +4054,7 @@ async function paraEEnvia(direto) {
     estadoOcioso();
     return;
   }
-  const item = { blob: blob, manda: direto || continua, clienteId: novoClienteId() };
+  const item = { blob: blob, manda: direto || continua, clienteId: novoClienteId(), gestoEm };
   await transcreveEEntrega(item);
 }
 
@@ -3963,28 +4073,106 @@ btnMic.onclick = () => {
   if (gravando) paraEEnvia(false); else comecaGravar();
 };
 
+/* Vigias da transcrição: sem progresso de upload por 25 s o envio está parado (o Caddy corta
+   com 502 após 1 min sem bytes); depois do envio, o servidor tem 60 s com o Groq. */
+const TRANSCR_PARADO_MS = 25000;
+const TRANSCR_RESPOSTA_MS = 90000;
+
+/* Uma ida ao /transcribe por XHR (mostra o progresso do upload e tem prazo). Resolve com
+   { status, texto } quando o servidor respondeu, ou { falha: 'rede'|'parado'|'prazo' }. Sempre
+   leva `subiu` (o navegador terminou de enviar o áudio inteiro, por upload.onload ou por um
+   progresso com loaded >= total). Todos os ouvintes são registrados antes do open(), para nenhum
+   evento se perder. */
+function umaIdaTranscricao(item, fd) {
+  return new Promise(resolve => {
+    const xhr = new XMLHttpRequest();
+    let fim = false, subiu = false, vigia = null, statusErro = 0;
+    const acaba = r => {
+      if (fim) return;
+      // o erro HTTP já veio nos cabeçalhos: vale ele, não a queda do corpo (um 413 continua 413)
+      if (r.falha && statusErro) r = { status: statusErro, texto: '' };
+      fim = true;
+      clearTimeout(vigia);
+      resolve({ ...r, subiu });
+    };
+    const armaVigia = (ms, falha) => {
+      clearTimeout(vigia);
+      // acaba() antes do abort(): o onabort dispara na hora e marcaria 'rede' no lugar do motivo certo
+      vigia = setTimeout(() => { acaba({ falha }); try { xhr.abort(); } catch (e) { /* já encerrou */ } }, ms);
+    };
+    xhr.upload.onprogress = ev => {
+      if (fim || subiu) return;
+      if (ev.lengthComputable) {
+        if (ev.loaded >= ev.total) {
+          subiu = true;
+          micTxt.textContent = 'transcrevendo…';
+          armaVigia(TRANSCR_RESPOSTA_MS, 'prazo');
+          return;
+        }
+      }
+      armaVigia(TRANSCR_PARADO_MS, 'parado');
+      if (ev.lengthComputable) {
+        const pct = Math.min(99, Math.round(100 * ev.loaded / ev.total));
+        micTxt.textContent = 'enviando o áudio ' + pct + '%…';
+      }
+    };
+    xhr.upload.onload = () => {
+      subiu = true;
+      micTxt.textContent = 'transcrevendo…';
+      armaVigia(TRANSCR_RESPOSTA_MS, 'prazo');
+    };
+    // erro já nos cabeçalhos: guardado para o caso de o corpo não chegar inteiro depois.
+    // O 401 encerra na hora (a sessão expirou, o corpo não importa).
+    xhr.onreadystatechange = () => {
+      if (xhr.readyState === 2 && xhr.status >= 300) statusErro = xhr.status;
+      if (xhr.readyState === 2 && xhr.status === 401) {
+        acaba({ status: 401, texto: '' });
+        try { xhr.abort(); } catch (e) { /* já encerrou */ }
+      }
+    };
+    xhr.onload = () => acaba({ status: xhr.status, texto: String(xhr.responseText || '') });
+    xhr.onerror = () => acaba({ falha: 'rede' });
+    xhr.onabort = () => acaba({ falha: 'rede' });
+    xhr.open('POST', '/api/v1/transcribe');
+    micTxt.textContent = 'enviando o áudio 0%…';
+    armaVigia(TRANSCR_PARADO_MS, 'parado');
+    xhr.send(fd);
+  });
+}
+
 /* Uma ida ao /transcribe: multipart com o áudio (`audio`) e o `cliente_id`.
-   Devolve o texto; erro leva a mensagem pronta pra tela. */
+   Devolve o texto; erro leva a mensagem pronta pra tela. O envio nunca se repete sozinho: toda
+   falha vai para o "Tentar de novo" manual, porque o servidor não deduplica por cliente_id e
+   repetir poderia transcrever o mesmo áudio duas vezes. A repetição fica com a pessoa. */
 async function transcreveAudio(item) {
   const fd = new FormData();
   fd.append('audio', item.blob, 'fala.' + extensaoDe(item.blob.type));
   fd.append('cliente_id', item.clienteId);
   fd.append('agent_id', AGENTE.id);
-  let r;
-  try {
-    r = await fetch('/api/v1/transcribe', { method: 'POST', body: fd });
-  } catch (e) {
-    throw new Error('a rede caiu antes da resposta (' + (e.message || 'sem rede') + ')');
-  }
-  if (r.status === 401) {
-    location.href = '/login?next=' + encodeURIComponent(AQUI);
-    throw new Error('a sessão expirou');
-  }
+  const r = await umaIdaTranscricao(item, fd);
   let d = null;
-  try { d = await r.json(); } catch (e) { d = null; }
-  if (r.ok && d && d.ok !== false) return (d.text || '').trim();
-  if (r.status === 413) throw new Error('o áudio passou do limite de tamanho (413)');
-  throw new Error((d && d.erro) || ('a API respondeu ' + r.status + ' sem explicar o motivo'));
+  if (!r.falha) {
+    if (r.status === 401) {
+      irParaLogin('/login?next=' + encodeURIComponent(AQUI));
+      throw new Error('a sessão expirou');
+    }
+    try { d = JSON.parse(r.texto); } catch (e) {
+      console.warn('transcrição: a resposta veio em formato errado (status ' + r.status + ', não é JSON)');
+    }
+    if (r.status >= 200 && r.status < 300 && d && d.ok !== false) return (d.text || '').trim();
+    // o XHR não passa pelo fetch que o trava.js vigia: o 423 do cadeado cobre a tela por aqui
+    if (r.status === 423 && d && d.travado === true) {
+      if (window.DGTrava && typeof window.DGTrava.mostra === 'function') window.DGTrava.mostra('A tela travou por falta de uso.');
+      const err = new Error('a tela travou por falta de uso. Ao destravar, a página recarrega e este áudio se perde: grave de novo depois de destravar');
+      err.travou = true;
+      throw err;
+    }
+    if (r.status === 413) throw new Error('o áudio passou do limite de tamanho (413)');
+  }
+  const f = PURO.falhaTranscricao(r.falha
+    ? { tipo: r.falha, subiu: r.subiu }
+    : { tipo: 'http', status: r.status, erro: d && d.erro, subiu: r.subiu });
+  throw new Error(f.msg);
 }
 
 /* Transcreve e entrega o texto pelo caminho de sempre (campo ou envio direto). */
@@ -4000,8 +4188,13 @@ async function transcreveEEntrega(item) {
   try {
     texto = await transcreveAudio(item);
   } catch (e) {
-    erroComTentarDeNovo('Não consegui transcrever: ' + e.message +
-                        '. O áudio ficou guardado nesta tela até você sair dela.', item);
+    if (e && e.travou) {
+      // sem "Tentar de novo": destravar recarrega a página e o áudio não sobrevive
+      mostraErro('Não consegui transcrever: ' + e.message + '.');
+    } else {
+      erroComTentarDeNovo('Não consegui transcrever: ' + e.message +
+                          '. O áudio ficou guardado nesta tela até você sair dela.', item);
+    }
     setEstado('erro na transcrição', true);
     return;
   } finally {
@@ -4009,10 +4202,10 @@ async function transcreveEEntrega(item) {
     btnMic.disabled = false;
     pintaMic();
   }
-  await entregaTranscricao(texto, item.manda);
+  await entregaTranscricao(texto, item.manda, item.gestoEm);
 }
 
-async function entregaTranscricao(texto, manda) {
+async function entregaTranscricao(texto, manda, gestoEm) {
   if (!texto) {
     mostraErro('A transcrição voltou vazia: não ouvi fala nenhuma nesse áudio. ' +
                'Fale mais perto do microfone.');
@@ -4032,7 +4225,7 @@ async function entregaTranscricao(texto, manda) {
     return;
   }
   // envio direto sem revisão: o agente fica sabendo que pode haver erro de transcrição
-  await enviarTexto(PURO.textoDaFala(texto, true));
+  await enviarTexto(PURO.textoDaFala(texto, true), null, { gestoEm });
 }
 
 /* Botões dentro de uma faixa. A faixa() limpa os botões a cada texto novo,
@@ -4132,6 +4325,23 @@ async function enviarTexto(texto, anexosMsg, opts) {
   texto = (texto || '').trim();
   const comAnexos = !!(anexosMsg && anexosMsg.length);
   if (!texto && !comAnexos) return;
+  if (bloqueioDaTela(opts && opts.gestoEm)) {
+    // o texto (inclusive a transcrição da voz) volta para o campo, para o dono revisar
+    if (opts && opts.aoEntregar) avisaEntrega({ aoEntregar: opts.aoEntregar }, false, 'O envio foi bloqueado na conversa da Tela.');
+    else if (texto) {
+      entrada.value = entrada.value.trim() ? entrada.value.trim() + ' ' + texto : texto;
+      ajustaCampo();
+    }
+    estadoOcioso();
+    return;
+  }
+  if (NA_TELA && /^[0-9]{6,12}:[A-Za-z0-9_-]{30,}$/.test(texto)) {
+    // token do BotFather não passa pela Tela: o servidor também recusa (TELA_TOKEN)
+    if (opts && opts.aoEntregar) avisaEntrega({ aoEntregar: opts.aoEntregar }, false, 'Cole o token do Telegram na conversa principal do agente, fora da Tela.');
+    mostraErro('Cole o token do Telegram na conversa principal do agente, fora da Tela.');
+    estadoOcioso();
+    return;
+  }
   mostraErro('');
   const pend = novoPendente(texto);
   if (comAnexos) pend.anexos = anexosMsg;
@@ -4160,6 +4370,7 @@ async function mandaTexto(pend, semEsperar) {
                             : { text: pend.texto };
   corpo.cliente_id = pend.cid;
   if (lerRespostas) corpo.voz = true;   // o agente sabe que a resposta vai ser ouvida e responde curto
+  if (NA_TELA) corpo.tela = true;   // conversa ao lado da Tela do painel (decidido pela URL): o agente age na página que o dono está vendo
   try {
     d = await api(API + '/send', { method: 'POST', body: corpo,
                                    timeoutMs: pend.anexos ? 120000 : 75000 });
@@ -4669,7 +4880,7 @@ async function pegaPedacoVoz(texto, i, sinal) {
     body: JSON.stringify({ agent_id: AGENTE.id, text: texto, parte: i }),
   });
   if (r.status === 401) {
-    location.href = '/login?next=' + encodeURIComponent(AQUI);
+    irParaLogin('/login?next=' + encodeURIComponent(AQUI));
     throw new Error('sessão expirada');
   }
   if (!r.ok) {
@@ -4880,16 +5091,17 @@ wrap.addEventListener('click', async ev => {
 function enviarDoCampo() {
   if (anexos.length) {
     // a legenda é o texto do campo: despachaAnexos lê e limpa o campo sozinho
-    enviarComAnexos();
+    enviarComAnexos(Date.now());
     return;
   }
   const t = entrada.value.trim();
   if (!t) { entrada.focus(); return; }
+  const gestoEm = Date.now();
   entrada.value = '';
   ajustaCampo();
   vozNoCampo = false;
   if (lcInterceptaLogin(t)) return;   // /login abre o cartão e não vai ao agente
-  enviarTexto(t);
+  enviarTexto(t, null, { gestoEm });
 }
 btnEnviar.onclick = () => {
   destravarAudio();
@@ -4903,6 +5115,68 @@ entrada.addEventListener('keydown', ev => {
   ev.preventDefault(); destravarAudio(); enviarDoCampo();
 });
 
+/* Botão Voz: fica destacado quando ler OU contínua está ligado; o popover (#menuVoz) guarda os dois controles */
+const btnVoz = $('btnVoz'), menuVoz = $('menuVoz');
+// ler e contínua nascem dentro de #tools (o sigilo.js usa a faixa como referência ao montar o botão dele);
+// aqui, já depois do sigilo.js, eles vão para o quadro da Voz
+if (btnVoz && menuVoz) { menuVoz.append(btnLer, btnContinua); btnVoz.hidden = false; }
+/* Com o quadro fechado, o botão diz qual modo está ligado: a contínua (que reabre o microfone)
+   tem ícone próprio e o nome avisa que ele volta a gravar. */
+function pintaVoz() {
+  if (!btnVoz) return;
+  btnVoz.classList.toggle('on', !!(lerRespostas || continua));
+  const u = btnVoz.querySelector('use');
+  if (u) u.setAttribute('href', '/ds/icones.svg#' + (continua ? 'i-repeat' : lerRespostas ? 'i-volume' : 'i-volume-off'));
+  const nome = continua ? 'Voz: conversa contínua ligada, o microfone volta a gravar depois de cada resposta'
+    : lerRespostas ? 'Voz: leitura em voz alta ligada' : 'Voz: leitura em voz alta e conversa contínua desligadas';
+  btnVoz.title = nome; btnVoz.setAttribute('aria-label', nome);
+}
+function posicionaMenuVoz() {
+  // fixo, calculado: a faixa de ferramentas rola e cortaria um popover absoluto
+  const r = btnVoz.getBoundingClientRect(), larg = Math.min(menuVoz.offsetWidth || 280, window.innerWidth - 16);
+  const esq = Math.max(8, Math.min(r.left, window.innerWidth - larg - 8));
+  menuVoz.style.left = esq + 'px';
+  menuVoz.style.top = (r.bottom + 6) + 'px';
+  // janela baixa: o quadro cabe no que sobra abaixo do botão e rola por dentro, para o controle
+  // da conversa contínua nunca ficar fora de alcance
+  menuVoz.style.maxHeight = Math.max(44, window.innerHeight - r.bottom - 14) + 'px';
+  menuVoz.style.overflowY = 'auto';
+}
+function abreMenuVoz(abre, devolveFoco) {
+  if (!btnVoz || !menuVoz) return;
+  menuVoz.hidden = !abre;
+  btnVoz.setAttribute('aria-expanded', String(abre));
+  if (abre) posicionaMenuVoz();
+  else if (devolveFoco) btnVoz.focus();
+}
+if (btnVoz && menuVoz) {
+  btnVoz.onclick = ev => {
+    abreMenuVoz(menuVoz.hidden);
+    // pelo teclado (Enter/Espaço chegam com detail 0) o foco entra no quadro; Esc devolve ao Voz
+    if (!menuVoz.hidden && ev.detail === 0) { const b = menuVoz.querySelector('button'); if (b) b.focus(); }
+  };
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && !menuVoz.hidden) { ev.stopPropagation(); abreMenuVoz(false, true); }
+  });
+  // captura na window (antes de qualquer tratador do document): o toque de fora fecha o quadro. Ele só é
+  // consumido quando cai na conversa (#chat) fora de um botão: tocar num balão ou num link poderia revelar
+  // um balão mascarado ou abrir uma mídia sem querer. Botão é ação explícita, com rótulo (esconder de novo,
+  // esconder ou ver dados reais), e recebe o toque; o cabeçalho e a barra de digitação também.
+  const conversaEl = $('chat');
+  window.addEventListener('click', ev => {
+    if (menuVoz.hidden) return;
+    // composedPath: pintaLer/pintaContinua trocam o innerHTML e o span tocado já saiu do DOM
+    const caminho = ev.composedPath();
+    if (caminho.includes(menuVoz) || caminho.includes(btnVoz)) return;
+    abreMenuVoz(false);
+    if (!conversaEl || !caminho.includes(conversaEl)) return;
+    // o botão de mídia (.mid) abre o visor: esse continua consumido, como no PASSA_CLIQUE do sigilo.js
+    if (caminho.some(n => n && n.tagName === 'BUTTON' && !n.classList.contains('mid'))) return;
+    ev.preventDefault(); ev.stopPropagation();
+  }, true);
+  window.addEventListener('resize', () => { if (!menuVoz.hidden) posicionaMenuVoz(); });
+}
+
 function pintaLer() {
   document.body.classList.toggle('ler-on', lerRespostas);   // mostra os fones dos balões
   btnLer.classList.toggle('on', lerRespostas);
@@ -4911,7 +5185,8 @@ function pintaLer() {
   btnLer.setAttribute('aria-pressed', String(lerRespostas));
   btnLer.setAttribute('aria-label', 'Leitura em voz alta: ' + (lerRespostas ? 'ligada' : 'desligada'));
   btnLer.innerHTML = (lerRespostas ? dsIcone('volume') : dsIcone('volume-off')) +
-    ' <span class="lbl">' + (lerRespostas ? 'ler: sim' : 'ler: não') + '</span>';
+    ' <span class="lbl">Ler respostas em voz alta: ' + (lerRespostas ? 'ligado' : 'desligado') + '</span>';
+  pintaVoz();
 }
 btnLer.onclick = () => {
   destravarAudio();
@@ -4925,7 +5200,8 @@ function pintaContinua() {
   btnContinua.classList.toggle('on', continua);
   btnContinua.setAttribute('aria-pressed', String(continua));
   btnContinua.setAttribute('aria-label', 'Conversa contínua: ' + (continua ? 'ligada' : 'desligada'));
-  btnContinua.innerHTML = dsIcone('repeat') + ' <span class="lbl">' + (continua ? 'contínua: sim' : 'contínua: não') + '</span>';
+  btnContinua.innerHTML = dsIcone('repeat') + ' <span class="lbl">Conversa contínua: ' + (continua ? 'ligada' : 'desligada') + '</span>';
+  pintaVoz();
 }
 btnContinua.onclick = () => {
   destravarAudio();
@@ -5069,9 +5345,9 @@ function passosTutorial() {
     como: 'Ao tocar, ele manda um Esc para a sessão do agente, igual ao teclado do terminal. Se o agente estava no meio de um turno, o turno costuma parar em instantes, mas um comando que estava rodando pode continuar executando. Espere 3 segundos entre um toque e outro.',
     porque: 'Para cortar um trabalho que foi pelo caminho errado sem reiniciar o agente e sem perder a conversa.' });
   passos.push({ alvo: '#btnMenu', antes: fechaM, titulo: 'O botão do menu',
-    oque: 'No celular, o botão de menu (as três linhas) abre o menu do agente. No computador ele não aparece, porque o menu já fica fixo à esquerda.',
-    como: 'Toque nele quando quiser trocar de agente, abrir uma página do painel ou sair. Toque fora do menu, no X ou na tecla Esc para fechar.',
-    porque: 'Mantém a tela da conversa limpa: o que não é conversa fica guardado no menu.' });
+    oque: 'O botão de menu (as três linhas) abre o menu do agente. Em tela larga (computador, tablet ou dobrável aberto) o menu já fica fixo à esquerda, e o botão serve para recolhê-lo e trazê-lo de volta.',
+    como: 'No celular, toque nele para trocar de agente, abrir uma página do painel ou sair, e toque fora do menu, no X ou na tecla Esc para fechar. Em tela larga, toque nele para esconder o menu e dar mais espaço à conversa; toque de novo para ele voltar. A escolha fica guardada neste aparelho.',
+    porque: 'Mantém a tela da conversa limpa no celular e dá mais espaço ao texto quando você quer, sem perder o caminho de volta.' });
   if ($('trocaBaixo') && $('trocaBaixo').offsetParent !== null) {
     passos.push({ alvo: '#trocaBaixo', antes: fechaM, titulo: 'A fileira de agentes',
       oque: 'Um avatar por agente, logo abaixo da barra de escrever. A conversa em que você está fica com um anel na cor dela.',
@@ -5117,8 +5393,12 @@ function passosTutorial() {
   if (!COLAB) {
   passos.push({ alvo: '#btnMesa', titulo: 'O botão Mesa',
     oque: 'Um atalho para a Mesa de tarefas, onde ficam as tarefas de todos os agentes.',
-    como: 'Toque nele e a Mesa abre na mesma janela. Lá você acompanha o que está pendente e o que já foi feito.',
-    porque: 'Você confere o andamento do trabalho sem sair procurando no menu.' });
+    como: 'No celular, toque nele e a Mesa abre na mesma janela. Em tela larga (tablet ou dobrável aberto) ela abre ao lado da conversa, sem cobrir o texto, e o mesmo botão fecha de novo. Lá você acompanha o que está pendente e o que já foi feito.',
+    porque: 'Você confere o andamento do trabalho sem sair procurando no menu e, em tela larga, sem largar a conversa.' });
+  if (window.DGMesaLado && window.DGMesaLado.visivel()) passos.push({ alvo: '#mesaLadoFecha', titulo: 'Fechar a Mesa ao lado',
+    oque: 'O botão com o X no alto do painel da Mesa, que está aberto ao lado da conversa.',
+    como: 'Toque no X (ou aperte Esc com o foco no painel) e a conversa volta a ocupar o espaço todo. A Mesa lembra se estava aberta: na próxima vez que você entrar numa tela larga, ela reabre sozinha.',
+    porque: 'Você escolhe quando ver a Mesa, e fechá-la devolve a largura para a conversa sem perder nada.' });
   passos.push({ alvo: '#btnNaoLida', titulo: 'Os selos dos agentes e o "não lida"',
     oque: 'Cada agente do menu e da fileira de avatares ganha um selo: pontinhos verdes quando está trabalhando, bolinha vermelha quando terminou e você ainda não leu, e um "!" laranja quando ele precisa de você (pede permissão, fez uma pergunta ou perdeu o login). Este botão marca a conversa de ' + nome + ' como não lida.',
     como: 'O selo vem do estado que o runner de cada agente informa, atualizado a cada 10 segundos com a tela aberta. A bolinha conta as respostas depois da última que você viu. Quem pede a sua atenção também pode mandar um aviso ao celular (ligue em "Ativar avisos neste aparelho"). Ao tocar em "não lida", o menu abre e a bolinha fica até você abrir a conversa de novo; nos outros agentes, use o ⋯ ou segure o dedo no nome.',
@@ -5128,6 +5408,10 @@ function passosTutorial() {
     como: 'Toque nele e a lista abre na mesma janela. Lá você cria, confirma e apaga lembretes.',
     porque: 'Lembrete que insiste até você confirmar só ajuda se for fácil de achar, por isso fica no topo.' });
   }
+  if (!document.documentElement.classList.contains('sem-voz')) passos.push({ alvo: '#btnVoz', titulo: 'O botão Voz',
+    oque: 'Um botão com o ícone de alto-falante que guarda os dois controles de voz: "Ler respostas em voz alta" e "Conversa contínua". Ele fica destacado quando qualquer um dos dois está ligado.',
+    como: 'Toque nele e abre um quadro com os dois controles, cada um dizendo por escrito se está ligado ou desligado. Ligando a leitura, as respostas de ' + nome + ' são faladas. Ligando a conversa contínua, o painel volta a gravar o seu microfone quando termina de tocar a resposta. Esc ou um toque fora fecha o quadro.',
+    porque: 'Os dois controles ficam juntos num botão só para sobrar espaço no topo; o nome de cada um aparece por escrito quando você abre.' });
   if ($('btnAnon') && !$('btnAnon').hidden) passos.push({ alvo: '#btnAnon', titulo: 'Documentos anonimizados',
     oque: 'Um selo que aparece só quando a anonimização de documentos está ligada para ' + nome + '. Ele leva à tela Anonimizar.',
     como: 'Os documentos que você manda pelo clipe passam por um filtro que troca nomes, CPF, telefone e outros dados por marcadores como [PESSOA_1]. O agente só vê os marcadores. Nas respostas dele, o botão "Ver com dados reais" mostra o texto de verdade e "Baixar versão final" entrega o arquivo com os dados reais.',
@@ -5145,7 +5429,8 @@ function iniciaTutorial() {
     mostraErro('A visita guiada não carregou. Recarregue a página e tente de novo.');
     return;
   }
-  window.DGTour.inicia({ passos: passosTutorial(), aoFechar: () => abreMenu(false) });
+  const voltaMenu = window.DGMenuLado.mostraMenuParaTour();   // com o menu recolhido, a visita o mostra e depois devolve
+  window.DGTour.inicia({ passos: passosTutorial(), aoFechar: () => { abreMenu(false); voltaMenu(); } });
 }
 $('btnTutorial').onclick = iniciaTutorial;
 $('gmTutorial').onclick = iniciaTutorial;

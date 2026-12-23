@@ -34,8 +34,12 @@
     const cod = (q.get('erro') || '').toLowerCase();
     const caixa = document.getElementById('erro');
     const digitado = q.get('usuario') || '';
-    caixa.textContent = (FRASES[cod] || 'Não foi possível entrar. Confira os dados e tente de novo.')
-      + (FRASES[cod] === ERRADO && digitado.indexOf('@') >= 0 ? DICA_ARROBA : '');
+    let texto = FRASES[cod] || 'Não foi possível entrar. Confira os dados e tente de novo.';
+    /* O servidor manda ?espera=<minutos> no bloqueio; só vale se for um número inteiro pequeno. */
+    const espera = /^\d{1,4}$/.test(q.get('espera') || '') ? Number(q.get('espera')) : 0;
+    if (cod === 'limite' && espera > 0) texto = 'Muitas tentativas seguidas. Tente de novo em ' + espera + ' min.';
+    if (FRASES[cod] === ERRADO && digitado.indexOf('@') >= 0) texto += DICA_ARROBA;
+    caixa.textContent = texto;
     caixa.hidden = false;
   }
 

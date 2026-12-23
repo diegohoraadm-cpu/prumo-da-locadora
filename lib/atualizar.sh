@@ -51,6 +51,7 @@ _atu_tira_marca() {
 _atualizar_ao_sair() {
     local rc=$?
     _atu_tira_marca
+    assinatura_limpar
     [ "$rc" -eq 0 ] && return 0
     {
         printf '\nA atualizacao parou em: %s.\n' "${ATU_ETAPA:-inicio}"
@@ -126,8 +127,8 @@ $(printf '%s\n' "$sujo" | head -n 15 | sed 's/^/     /')" \
 
 # --- 6. conferencia -----------------------------------------------------------------------
 
-# Chaves do dgclaw.env que a atualizacao troca de proposito.
-_chave_que_muda() { case "$1" in DGCLAW_VERSAO|DGCLAW_COMMIT) return 0 ;; esac; return 1; }
+# Chaves do dgclaw.env que a atualizacao troca de proposito (o instalador novo regrava o commit e a base oficial das personalizacoes).
+_chave_que_muda() { case "$1" in DGCLAW_VERSAO|DGCLAW_COMMIT|DGCLAW_BASE_OFICIAL|DGCLAW_PERSONALIZACOES_LOCAIS) return 0 ;; esac; return 1; }
 
 # _linhas_sobreviveram <arquivo antigo> <arquivo atual> <rotulo>: toda linha do antigo (menos as
 # chaves que mudam de proposito) tem que estar no atual, igual.
@@ -193,6 +194,10 @@ atualizar_conferir() {
                 if [ "$sha_atual" != "$hash" ] && ! modelo_admin_sha_de_fabrica "$hash" "$nome" "$ATU_REPO"; then
                     _atu_problema "$rel estava personalizado e foi alterado (o backup tem a sua versao: $b/admin.tar.gz)"
                 fi ;;
+            etc/dgclaw/assinatura/*)
+                # A atualizacao assinada regrava de proposito o commit instalado, o marcador e, na troca de chave,
+                # o arquivo de chaves (lib/assinatura.sh); a verificacao deles e a da propria assinatura.
+                if [ "$sha_atual" != "$hash" ]; then info "$rel foi atualizado pela conferencia de assinatura (esperado)"; fi ;;
             var/lib/dgclaw/web/sessoes.json|var/lib/dgclaw/agentes/*/home/*)
                 # Quem escreve aqui e o uso normal (conversas, memoria do agente): mudar nao e erro.
                 if [ "$sha_atual" != "$hash" ]; then
@@ -212,6 +217,8 @@ atualizar_conferir() {
 # atualizar_rodar_install: o install.sh do clone, sem nada interativo e reaproveitando o que ja esta configurado.
 atualizar_rodar_install() {
     local usuario dominio prov rc=0 args=()
+    assinatura_exigir_head
+    assinatura_persistir_antes
     usuario="${DGCLAW_USUARIO:-$(_env_de "$DG_ETC/web.env" DGCLAW_PANEL_USER)}"
     [ -n "$usuario" ] || falha "nao descobri o usuario do painel (nem DGCLAW_USUARIO no dgclaw.env, nem DGCLAW_PANEL_USER no web.env)." \
         "diga qual e: sudo ./install.sh --usuario <nome> dentro do clone ($ATU_REPO) e depois rode de novo."
@@ -232,6 +239,8 @@ atualizar_rodar_install() {
     set -e
     [ "$rc" -eq 0 ] || falha "o instalador ($ATU_REPO/install.sh) terminou com codigo $rc." \
         "leia as linhas acima, que mostram a causa. Seus dados estao no backup; rodar de novo e seguro: sudo prumo atualizar --sem-baixar"
+    # Instalou: so agora a chave e o commit conferidos passam a valer como estado desta maquina (fora do clone).
+    assinatura_gravar_estado
 }
 
 # atualizar_aplicar: instalar + imagem + agentes. Compartilhado pela atualizacao e pelo --voltar.
@@ -513,8 +522,8 @@ atualizar_conferir_parecer() {
     arq="$(atualizar_parecer_arquivo)"
     if [ ! -f "$arq" ]; then
         atualizar_registrar bloqueio "alvo=${alvo:0:12} motivo=sem-parecer"
-        falha "falta o parecer sobre a versao ${alvo:0:10} (nao existe $arq). Nunca se atualiza as cegas." \
-              "rode o relatorio (sudo prumo atualizar --simular), leia o que muda e o que este Prumo da Locadora usa, diga ao dono se e segura e vale a pena, e grave o veredito: sudo prumo atualizar --parecer segura --commit <commit do DESTINO> --motivo \"<texto curto>\" (ou arriscada). Depois repita com --ok-do-dono. Nada foi mudado (parei antes do backup)."
+        falha_codigo "$ATU_SAIDA_FALTA_OK" "falta o parecer sobre a versao ${alvo:0:10} (nao existe $arq). Nunca se atualiza as cegas." \
+              "rode o relatorio (sudo dgclaw atualizar --simular), leia o que muda e o que este DG Claw usa, diga ao dono se e segura e vale a pena, e grave o veredito: sudo dgclaw atualizar --parecer segura --commit <commit do DESTINO> --motivo \"<texto curto>\" (ou arriscada). Depois repita com --ok-do-dono. Nada foi mudado (parei antes do backup)."
     fi
     if ! lido="$(jq -r '[(.commit_alvo // ""), (.veredito // ""), (.motivo // ""), (.data // ""), (.personalizacoes // "-"), (.modo // "-"), (.commit_instalado // "-")] | @tsv' "$arq" 2>&1)"; then
         falha "nao consegui ler o parecer em $arq ($(printf '%s' "$lido" | head -n 1 | tr -d '\000-\037\177' | cut -c1-120))." \
@@ -524,20 +533,20 @@ atualizar_conferir_parecer() {
     motivo="$(printf '%s' "$motivo" | tr -d '\000-\037\177' | cut -c1-300)"
     if [ "$commit" != "$alvo" ]; then
         atualizar_registrar bloqueio "alvo=${alvo:0:12} motivo=parecer-de-outro-commit(${commit:0:12})"
-        falha "o parecer gravado e sobre outra versao (${commit:0:10}); a versao a instalar agora e ${alvo:0:10}." \
-              "refaca a analise desta versao (sudo prumo atualizar --simular), diga ao dono e grave o parecer novo: sudo prumo atualizar --parecer segura|arriscada --motivo \"<texto curto>\". Nada foi mudado (parei antes do backup)."
+        falha_codigo "$ATU_SAIDA_FALTA_OK" "o parecer gravado e sobre outra versao (${commit:0:10}); a versao a instalar agora e ${alvo:0:10}." \
+              "refaca a analise desta versao (sudo dgclaw atualizar --simular), diga ao dono e grave o parecer novo: sudo dgclaw atualizar --parecer segura|arriscada --motivo \"<texto curto>\". Nada foi mudado (parei antes do backup)."
     fi
     # O parecer foi dado para sair de uma versao instalada para o destino. Se a instalacao andou (voltou, foi atualizada
     # a mao), o que foi analisado nao e mais o que vai acontecer.
     if [ "$inst_parecer" != "${ATU_COMMIT_ANTIGO:-}" ]; then
         atualizar_registrar bloqueio "alvo=${alvo:0:12} motivo=instalado-mudou(${inst_parecer:0:12}->${ATU_COMMIT_ANTIGO:0:12})"
-        falha "o parecer foi dado para quem estava na versao ${inst_parecer:0:10}, mas a versao instalada agora e ${ATU_COMMIT_ANTIGO:0:10} (destino ${alvo:0:10})." \
-              "a instalacao mudou depois da analise. Rode 'sudo prumo atualizar --simular', leia o relatorio novo e grave o parecer de novo (--parecer segura|arriscada --commit <commit do DESTINO>). Nada foi mudado (parei antes do backup)."
+        falha_codigo "$ATU_SAIDA_FALTA_OK" "o parecer foi dado para quem estava na versao ${inst_parecer:0:10}, mas a versao instalada agora e ${ATU_COMMIT_ANTIGO:0:10} (destino ${alvo:0:10})." \
+              "a instalacao mudou depois da analise. Rode 'sudo dgclaw atualizar --simular', leia o relatorio novo e grave o parecer de novo (--parecer segura|arriscada --commit <commit do DESTINO>). Nada foi mudado (parei antes do backup)."
     fi
     if [ "$pers" != "${ATU_PERS_HEAD:-nenhuma}" ] || [ "$modo" != "${ATU_MODO_INST:-oficial}" ]; then
         atualizar_registrar bloqueio "alvo=${alvo:0:12} motivo=personalizacoes-ou-modo-mudaram"
-        falha "as personalizacoes mudaram depois do parecer (ou o modo de instalacao: parecer ${pers:0:10} / $modo, agora ${ATU_PERS_HEAD:0:10} / ${ATU_MODO_INST:-oficial})." \
-              "rode --simular e de o parecer de novo: sudo prumo atualizar --simular, depois --parecer segura|arriscada --commit <commit do DESTINO> --motivo \"<texto curto>\". Nada foi mudado (parei antes do backup)."
+        falha_codigo "$ATU_SAIDA_FALTA_OK" "as personalizacoes mudaram depois do parecer (ou o modo de instalacao: parecer ${pers:0:10} / $modo, agora ${ATU_PERS_HEAD:0:10} / ${ATU_MODO_INST:-oficial})." \
+              "rode --simular e de o parecer de novo: sudo dgclaw atualizar --simular, depois --parecer segura|arriscada --commit <commit do DESTINO> --motivo \"<texto curto>\". Nada foi mudado (parei antes do backup)."
     fi
     case "$veredito" in
         segura)
@@ -549,8 +558,8 @@ atualizar_conferir_parecer() {
                 atualizar_registrar apesar-do-alerta "alvo=${alvo:0:12} veredito=arriscada"
             else
                 atualizar_registrar bloqueio "alvo=${alvo:0:12} motivo=parecer-arriscada"
-                falha "o parecer sobre a versao ${alvo:0:10} e ARRISCADA, e a instalacao esta bloqueada. O alerta: $motivo" \
-                      "conte o alerta ao dono em linguagem simples. So se ele, depois de ouvir, pedir explicitamente para instalar mesmo assim, rode: sudo prumo atualizar --ok-do-dono --apesar-do-alerta --segundo-plano. Nada foi mudado (parei antes do backup)."
+                falha_codigo "$ATU_SAIDA_FALTA_OK" "o parecer sobre a versao ${alvo:0:10} e ARRISCADA, e a instalacao esta bloqueada. O alerta: $motivo" \
+                      "conte o alerta ao dono em linguagem simples. So se ele, depois de ouvir, pedir explicitamente para instalar mesmo assim, rode: sudo dgclaw atualizar --ok-do-dono --apesar-do-alerta --segundo-plano. Nada foi mudado (parei antes do backup)."
             fi ;;
         *)
             falha "o parecer em $arq tem um veredito que eu nao conheco ('${veredito:0:20}')." "grave de novo: sudo prumo atualizar --parecer segura|arriscada --motivo \"<texto curto>\". Nada foi mudado." ;;
@@ -588,6 +597,9 @@ atualizar_main() {
             --sem-personalizacoes) export ATU_SEM_PERS=1 ;;
             --mesmo-assim) mesmo_assim=1 ;;
             --sem-voltar-sozinho) ATU_SEM_VOLTAR=1 ;;
+            --exigir-assinatura) export ATU_EXIGIR_ASSINATURA=1 ;;
+            --chave-assinatura) [ $# -ge 2 ] || falha "a opcao --chave-assinatura precisa do caminho do arquivo allowed_signers." "exemplo: sudo prumo atualizar --chave-assinatura /root/allowed_signers (veja docs/ASSINATURA.md)"; export ATU_CHAVE_EXTERNA="$2"; shift ;;
+            --chave-assinatura=*) export ATU_CHAVE_EXTERNA="${a#*=}" ;;
             --voltar) [ $# -ge 2 ] || falha "a opcao --voltar precisa da pasta do backup." "exemplo: sudo prumo atualizar --voltar /var/backups/dgclaw/20261018-093000"; voltar="$2"; ATU_MODO=voltar; shift ;;
             --voltar=*) voltar="${a#*=}"; ATU_MODO=voltar ;;
             *) falha "a opcao '$a' nao existe em 'atualizar'." "veja as opcoes com: prumo --ajuda" ;;
@@ -597,7 +609,7 @@ atualizar_main() {
 
     atualizar_validar_parecer_pedido "$simular_pedido" "$segundo_plano" "$voltar"
     [ "$ATU_MODO" != parecer ] || ENSAIO=1   # ler o que muda nao pode mudar nada; so o parecer em si e gravado
-    exigir_ferramentas git jq tar sha256sum podman curl rsync
+    exigir_ferramentas git jq tar sha256sum podman curl rsync node findmnt
     carregar_env_dgclaw
     if [ ! -f "$DG_ETC/dgclaw.env" ]; then
         falha "o Prumo da Locadora nao parece instalado aqui: falta $DG_ETC/dgclaw.env." "instale primeiro: sudo ./install.sh --usuario <nome>"
@@ -798,12 +810,17 @@ atualizar_baixar() {
                  "confira a internet (curl -I https://github.com) e rode de novo. O backup ja foi feito; nada mais foi mudado."
     # Instala EXATAMENTE a versao que o relatorio "o que muda" mostrou ao dono (ATU_DESTINO), nao o que o GitHub tem agora.
     alvo="${ATU_DESTINO:-}"; [ -n "$alvo" ] || alvo='@{u}'
+    assinatura_reconferir
     novos="$(_git rev-list --count "HEAD..$alvo")"
     if ! _git merge --ff-only "$alvo" >/dev/null 2>&1; then
         falha "o clone $ATU_REPO divergiu do GitHub (tem commits seus que nao estao la, ou o historico mudou), entao o 'git merge --ff-only' recusou. Nao fiz merge nem reset." \
               "veja a diferenca: cd $ATU_REPO && git log --oneline --graph --all -20. Guarde seus commits em outra branch (git branch minha-copia) e deixe o clone igual ao GitHub, ou peca ajuda. Depois rode de novo. O backup ja foi feito; nada mais foi mudado."
     fi
     depois="$(_git rev-parse HEAD)"
+    if [ "$ATU_ASSINATURA" = ativa ] && [ "$depois" != "$ASS_DESTINO" ]; then
+        falha "depois de baixar, o clone ficou em ${depois:0:10} e a versao assinada e ${ASS_DESTINO:0:10}. Nao rodei o instalador." \
+              "o instalador roda como root, entao so segue com a versao assinada. Rode de novo: sudo prumo atualizar. O backup ja foi feito."
+    fi
     if [ "$antes" = "$depois" ]; then ok "o clone ja estava na versao mais nova do GitHub (nenhum commit novo)"
     else ok "baixei $novos commit(s) novo(s): ${antes:0:10} -> ${depois:0:10}"; fi
 }
@@ -833,6 +850,8 @@ atualizar_segundo_plano() {
 # atualizar_voltar <backup> <sem-homes> <mesmo-assim>
 atualizar_voltar() {
     local b="$1" sem_homes="$2" mesmo_assim="$3" commit_alvo ramo_novo extras="" backup_agora log_arq resumo_arq
+    # A volta devolve o commit e o estado de assinatura que estao no backup: nao se aplica a conferencia da atualizacao.
+    ATU_ASSINATURA=""; ASS_DESTINO=""
     ATU_ETAPA="conferindo o backup a restaurar"
     b="$(backup_conferir_pasta "$b")"
     commit_alvo="$(_env_de "$b/MANIFESTO.txt" commit)"

@@ -304,7 +304,7 @@ test('testar: motor ausente, saída ilegível e timeout viram erro em português
   const ruim = await roda((c, a, o, cb) => { const e = new Error('x'); e.code = 2; cb(e, 'lixo', 'Traceback: deu ruim'); });
   assert.equal(ruim.status, 502);
   assert.match(ruim.erro, /Traceback: deu ruim/);
-  assert.match(ruim.erro, /sudo dgclaw sentinela testar-avisos/);
+  assert.match(ruim.erro, /sudo prumo sentinela testar-avisos/);
   const lento = await roda((c, a, o, cb) => { const e = new Error('t'); e.killed = true; e.signal = 'SIGTERM'; cb(e, '', ''); });
   assert.equal(lento.status, 504);
   assert.match(lento.erro, /60 segundos/);

@@ -94,3 +94,6 @@ seguranca/ronda/ronda.py	Rode `dgclaw seguranca resumo {rodada}`	executa: recado
 runner/src/colagem-com-emoji.test.ts	sudo dgclaw seguranca resumo	executa: recado ao Admin (<plataforma recado=...>), que ele le e executa; fica dgclaw como o fica_em
 seguranca/ronda/ronda.py	startswith("DG Claw:")	logica: le o prefixo do campo "onde"
 tests/instalador/casos.sh	# DG Claw: gerado pelo install.sh	logica: reproduz o Caddyfile gerado por versoes antigas
+tests/ronda/test_ronda.py	`dgclaw seguranca resumo 20261031T100000Z`	executa: recado ao Admin, que ele le e executa
+tests/ronda/test_ronda.py	sudo dgclaw seguranca aplicar <id>`, só com o sim	executa: docs/AVISOS-AO-ADMIN.md, que o Admin le e executa
+tests/ronda/test_ronda.py	sudo dgclaw emergencia preparar", secao_do_aviso	executa: docs/AVISOS-AO-ADMIN.md, que o Admin le e executa

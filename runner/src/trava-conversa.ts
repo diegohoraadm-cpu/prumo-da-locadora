@@ -11,7 +11,7 @@
 // Dois modos:
 //   completo   (sessão principal): regras de duração e de autorreinício.
 //   reinício   (card, subagente; `--so-reinicio`, ou DGCLAW_TRAVA_CONVERSA=reinicio no Codex): só as regras de
-//              autorreinício (`prumo atualizar`, `prumo restaurar` e o `systemctl` do dgclaw-admin reiniciam o Admin e
+//              autorreinício (`dgclaw atualizar`, `dgclaw restaurar` e o `systemctl` do dgclaw-admin reiniciam o Admin e
 //              matariam o próprio processo). Card e subagente podem esperar à vontade.
 //
 // Invariantes que não podem ser perdidas numa futura edição:
@@ -159,7 +159,7 @@ const LIMITE_COMANDO = 10000;
 type Negativa = { regra: string; motivo: string };
 interface EntradaBash { command?: unknown; timeout?: unknown }
 
-// Todo `prumo atualizar` da chamada é avaliado, um por um.
+// Todo `dgclaw atualizar` da chamada é avaliado, um por um.
 // Devolve a negativa e se algum atualizar foi despachado com --segundo-plano.
 function avaliarReinicio(cmd: string, completo: boolean): { negativa: Negativa | null; despachado: boolean } {
   let despachado = false;
@@ -168,7 +168,7 @@ function avaliarReinicio(cmd: string, completo: boolean): { negativa: Negativa |
     const m = atualizar.exec(x);
     if (!m) continue;
     if (!SEGUROS_ATUALIZAR.test(m[0])) {
-      return { despachado, negativa: { regra: "atualizar", motivo: "O prumo atualizar reinicia você no meio do comando, então não pode rodar em primeiro plano nem em segundo plano do Bash. Avise o dono de que a conversa volta em instantes e rode: sudo dgclaw atualizar <opções> --segundo-plano. Confira o resultado depois." } };
+      return { despachado, negativa: { regra: "atualizar", motivo: "O dgclaw atualizar reinicia você no meio do comando, então não pode rodar em primeiro plano nem em segundo plano do Bash. Avise o dono de que a conversa volta em instantes e rode: sudo dgclaw atualizar <opções> --segundo-plano. Confira o resultado depois." } };
     }
     if (/(^|\s)--segundo-plano(\s|$)/.test(m[0])) {
       // A atualização de verdade derruba a sessão que a dispara: só a conversa principal a despacha. Card e subagente
@@ -184,13 +184,13 @@ function avaliarReinicio(cmd: string, completo: boolean): { negativa: Negativa |
     despachado = comandosDe(cmd).filter((x) => !/^cd(\s|$)/.test(x)).length === 1;
   }
 
-  // `prumo restaurar` real agenda o reinício do Admin no fim e derruba a sessão que o disparou. Não há receita para
+  // `dgclaw restaurar` real agenda o reinício do Admin no fim e derruba a sessão que o disparou. Não há receita para
   // contornar: quem restaura é o dono, no terminal do servidor. Opções globais antes do subcomando (--ensaio, -h) valem.
   const restaurar = cmdRe(/(?:systemd-run\s+(?:\S+\s+)*?(?:\S*\/)?)?(?:\$\(command -v (?:dgclaw|prumo)\)|dgclaw|prumo)\)?\s+(?:-\S+\s+)*restaurar\b.*/);
   for (const x of comandosDe(cmd)) {
     const r = restaurar.exec(x);
     if (r && !SO_CONSULTA.test(r[0])) {
-      return { despachado, negativa: { regra: "restaurar", motivo: "A restauração de verdade reinicia o Admin e derruba esta sessão no meio do comando. Ela deve ser rodada pelo dono, no terminal do servidor, ou combinada com ele antes. Aqui só vale a simulação: prumo restaurar <pasta-do-backup> --simular." } };
+      return { despachado, negativa: { regra: "restaurar", motivo: "A restauração de verdade reinicia o Admin e derruba esta sessão no meio do comando. Ela deve ser rodada pelo dono, no terminal do servidor, ou combinada com ele antes. Aqui só vale a simulação: dgclaw restaurar <pasta-do-backup> --simular." } };
     }
   }
 

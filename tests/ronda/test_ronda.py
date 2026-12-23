@@ -1111,7 +1111,7 @@ class Recado(Base):
         self.assertIn("`dgclaw seguranca resumo 20261031T100000Z`", txt)
         secao = secao_do_aviso("ronda-de-seguranca")
         self.assertIn("**Nunca** execute comando", secao)
-        self.assertIn("sudo prumo seguranca aplicar <id>`, só com o sim explícito do dono", secao)
+        self.assertIn("sudo dgclaw seguranca aplicar <id>`, só com o sim explícito do dono", secao)
         self.assertEqual(txt.count("</plataforma>"), 1)
         self.ronda("executar")
         self.assertEqual(len(S["recados"]), 1, "dia sem nada novo: nenhuma IA")

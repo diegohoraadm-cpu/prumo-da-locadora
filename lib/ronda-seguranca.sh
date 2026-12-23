@@ -6,7 +6,7 @@
 # shellcheck disable=SC2154
 #
 #   prumo seguranca rodar [--sem-avisar]   faz uma rodada agora
-#   prumo seguranca resumo [--json] [--todos]   os achados novos, ja limpos (e o que o Admin le)
+#   prumo seguranca resumo [--json] [--todos] [<rodada>]   os achados novos, ja limpos (e o que o Admin le)
 #   prumo seguranca estado [--json]        ultima rodada, proxima, parcial?, quantos por nivel
 #   prumo seguranca aplicar <id>           aplica a acao do catalogo para o achado (com o sim do dono)
 #   prumo seguranca desfazer <registro>    volta atras numa acao aplicada
@@ -34,6 +34,7 @@ prumo seguranca: a ronda de seguranca desta instalacao.
 
   prumo seguranca estado [--json]          ultima rodada, proxima, se ficou parcial e quantos achados por nivel
   prumo seguranca resumo [--json] [--todos] os achados novos (ou todos), ja limpos para ler
+  prumo seguranca resumo <rodada>          os achados de um recado enviado ao Admin (a rodada vem no recado)
   prumo seguranca rodar [--sem-avisar]     faz uma rodada agora (--sem-avisar nao manda recado ao Admin)
   prumo seguranca aplicar <id>             aplica a correcao do catalogo para o achado <id>; so com o sim do dono
   prumo seguranca desfazer <registro>      desfaz uma acao aplicada (o registro vem na saida do aplicar e do resumo)

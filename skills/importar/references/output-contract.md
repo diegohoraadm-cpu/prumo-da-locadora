@@ -8,7 +8,7 @@ Ative quando a pessoa colar uma linha comecando com MUDANCA, disser "trouxe meu 
 
 ## Devolve
 
-Recebe na VPS a MUDANCA de um agente que rodava no computador da pessoa (DG Claw Lite), pescando o arquivo cifrado pelo proprio bot de Telegram dela, mostrando o que veio e so entao escrevendo.
+Recebe na VPS a MUDANCA de um agente que rodava no computador da pessoa (Prumo da Locadora Lite), pescando o arquivo cifrado pelo proprio bot de Telegram dela, mostrando o que veio e so entao escrevendo.
 
 ## Nunca faz
 

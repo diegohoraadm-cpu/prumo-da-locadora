@@ -108,8 +108,7 @@ runner e o primeiro cabeçalho lançado do CHANGELOG dizem o mesmo número. O `p
 
 ## Assinatura da tag
 
-Hoje a tag é **anotada** (`git tag -a`). Quando a conferência de tag assinada (PR #130, com o
-`docs/ASSINATURA.md`) entrar na `main`, a tag passa a ser assinada com a chave SSH do projeto
+Hoje a tag é **anotada** (`git tag -a`). Quando a assinatura das versões for ligada (`docs/ASSINATURA.md`), a tag passa a ser assinada com a chave SSH do projeto
 (no mesmo bloco do passo 2, a linha da tag vira `git tag -s "v$VERSAO" "$SHA" -m "Prumo da Locadora $VERSAO"`), e **sem a chave não se publica**: não crie a tag de outro
 jeito para contornar. Até lá, siga o passo 2 como está.
 

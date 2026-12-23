@@ -149,7 +149,7 @@ Detalhe de cada tipo em `docs/SAUDE-E-MODO-SEGURO.md`.
 
 ### 2.4 A Sentinela avisa primeiro
 
-A cada 10 minutos o timer `dgclaw-sentinela.timer` roda `bin/dgclaw-sentinela` no servidor. Para
+A cada 10 minutos o timer `dgclaw-sentinela-agentes.timer` roda `bin/dgclaw-sentinela` no servidor. Para
 cada agente ela confere, nesta ordem: o container de pé, o `/api/saude` respondendo sem erro, o
 login do Claude, o último turno (o `saude_sessao.py` da seção 2.3) e, com o Telegram ligado, o
 plugin instalado e o processo dele vivo. Bot aberto em outro computador ela **não** enxerga: o plugin
@@ -172,13 +172,18 @@ meio. Durante o `sudo dgclaw atualizar` ela não confere nada.
 No socorro, comece pelo log dela: ele diz o que ela viu e o que já tentou.
 
 ```bash
-tail -n 30 /var/log/dgclaw/sentinela.log
-systemctl list-timers dgclaw-sentinela.timer --no-pager
+tail -n 30 /var/log/dgclaw/sentinela-agentes.log
+systemctl list-timers dgclaw-sentinela-agentes.timer --no-pager
 ```
 
-O estado fica em `/var/lib/dgclaw/sentinela/` (um arquivo `<slug>.<problema>` com a hora do
+O estado fica em `/var/lib/dgclaw/sentinela-agentes/` (um arquivo `<slug>.<problema>` com a hora do
 aviso); apagar o arquivo faz ela tratar o problema de novo na próxima rodada. Instalação antiga
 ganha a Sentinela no próximo `sudo dgclaw atualizar`.
+
+Desde a 1.1.0 há duas vigias, e elas se completam. Esta, a **Sentinela dos agentes**, conserta e avisa quando um
+agente para. A **sentinela do servidor** (`docs/SENTINELA.md`) olha disco, memória e serviços a cada minuto e nunca
+reinicia agente. Agente parado com `sudo dgclaw agente parar` não gera aviso em nenhuma das duas. Até a 1.0.7 os
+arquivos desta ficavam em `/var/lib/dgclaw/sentinela/` e `/var/log/dgclaw/sentinela.log`, que agora são da outra.
 
 ## 3. Árvore "parou de responder" (na ordem; pare no primeiro que explicar)
 
@@ -331,7 +336,7 @@ esperado desta versão, não é defeito; diga isso ao dono antes de qualquer out
 dela. Os agentes antigos não guardam a lista do que veio de fábrica, então essa conferência não tem
 como rodar e a troca para. Enquanto a caixa não é trocada, o agente segue funcionando na versão
 anterior. A casa, a memória, o cofre e as conversas não são tocados. Na parte da instalação que a
-atualização roda, antes do FALHOU, a tela já mostrou o "AVISO DA VERSÃO 1.0.5" com o nome dos agentes
+atualização roda, antes do FALHOU, a tela já mostrou o "AVISO DESTA ATUALIZAÇÃO" com o nome dos agentes
 e o comando de cada um; o item da 1.0.5 no `CHANGELOG.md` diz o mesmo.
 
 **Para cada agente da lista FALHOU, um de cada vez, com o "posso?":**

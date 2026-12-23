@@ -42,7 +42,7 @@ caso_fim_liga_so_agente_created() {
 caso_fim_aviso_da_versao_so_sem_manifesto() {
     novo_cenario
     afirma "a instalacao termina com sucesso" fim_com_agentes ana:running bia:running
-    afirma "sem manifesto: o aviso aparece" tem "$SAIDA" "AVISO DA VERSÃO 1.0.5"
+    afirma "sem manifesto: o aviso aparece" tem "$SAIDA" "AVISO DESTA ATUALIZAÇÃO"
     afirma "o aviso traz o comando de cada agente" tem "$SAIDA" "sudo prumo agente recriar bia --forcar"
     afirma "o aviso diz que a tela termina INCOMPLETA" tem "$SAIDA" "Atualizacao INCOMPLETA"
     local h="$RAIZ/var/lib/dgclaw/agentes"
@@ -50,19 +50,19 @@ caso_fim_aviso_da_versao_so_sem_manifesto() {
     echo abc >"$h/ana/home/.dgclaw/unidades-padrao.sha256"
     echo abc >"$h/bia/home/.dgclaw/unidades-padrao.sha256"
     afirma "reinstala com manifesto" instalacao_basica
-    nega "com manifesto em todos: o aviso some" tem "$SAIDA" "AVISO DA VERSÃO 1.0.5"
+    nega "com manifesto em todos: o aviso some" tem "$SAIDA" "AVISO DESTA ATUALIZAÇÃO"
     # um link no lugar do manifesto nao vale como manifesto, e nada e gravado atraves dele
     echo alvo >"$TMP/alvo-do-link"
     rm "$h/bia/home/.dgclaw/unidades-padrao.sha256"
     ln -s "$TMP/alvo-do-link" "$h/bia/home/.dgclaw/unidades-padrao.sha256"
     afirma "reinstala com link no lugar do manifesto" instalacao_basica
-    afirma "link no manifesto: o aviso volta" tem "$SAIDA" "AVISO DA VERSÃO 1.0.5"
+    afirma "link no manifesto: o aviso volta" tem "$SAIDA" "AVISO DESTA ATUALIZAÇÃO"
     igual "$(cat "$TMP/alvo-do-link")" alvo || { echo "      FALHOU: o alvo do link foi escrito"; FALHAS=$((FALHAS + 1)); }
     # link na pasta .dgclaw da casa: tambem conta como sem manifesto
     rm "$h/bia/home/.dgclaw/unidades-padrao.sha256"; rmdir "$h/bia/home/.dgclaw"
     mkdir "$TMP/fora"; echo abc >"$TMP/fora/unidades-padrao.sha256"; ln -s "$TMP/fora" "$h/bia/home/.dgclaw"
     afirma "reinstala com link na pasta .dgclaw" instalacao_basica
-    afirma "link na pasta: o aviso volta" tem "$SAIDA" "AVISO DA VERSÃO 1.0.5"
+    afirma "link na pasta: o aviso volta" tem "$SAIDA" "AVISO DESTA ATUALIZAÇÃO"
 }
 
 caso_fim_atalho_prumo_igual_ao_dgclaw() {
@@ -113,7 +113,7 @@ caso_fim_primeiro_backup_so_sem_backup() {
 caso_fim_aviso_separa_exited_de_quem_vira_falhou() {
     novo_cenario
     afirma "a instalacao termina com sucesso" fim_com_agentes ana:exited bia:created cai:running
-    afirma "o aviso aparece" tem "$SAIDA" "AVISO DA VERSÃO 1.0.5"
+    afirma "o aviso aparece" tem "$SAIDA" "AVISO DESTA ATUALIZAÇÃO"
     nega "nada e iniciado no exited" tem "$STUB_LOG" "dgclaw agente iniciar ana"
     afirma "o created (ligado agora) e o running vao para a lista do FALHOU" tem "$SAIDA" "FALHOU e a tela vai terminar com"
     afirma "o --forcar e comandado para o bia" tem "$SAIDA" "sudo prumo agente recriar bia --forcar"
@@ -134,7 +134,7 @@ caso_fim_aviso_separa_exited_de_quem_vira_falhou() {
 caso_fim_agente_sem_container_nao_manda_iniciar() {
     novo_cenario
     afirma "a instalacao termina com sucesso" fim_com_agentes ana:exited dia:ausente cai:running
-    afirma "o aviso aparece" tem "$SAIDA" "AVISO DA VERSÃO 1.0.5"
+    afirma "o aviso aparece" tem "$SAIDA" "AVISO DESTA ATUALIZAÇÃO"
     afirma "o agente sem container tem lista propria" grep -qE "sem container .*: dia\$" "$SAIDA"
     afirma "diz que o iniciar nao funciona sem container" tem "$SAIDA" "O \"agente iniciar\" nao funciona sem container"
     afirma "o comando certo e o recriar --forcar" tem "$SAIDA" "sudo prumo agente recriar <nome do agente> --forcar"

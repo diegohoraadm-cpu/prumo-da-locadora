@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # dgclaw-sentinela: confere cada agente e avisa o dono quando ele para de responder.
 #
-# Roda como root no host, a cada 10 minutos, pelo dgclaw-sentinela.timer (install.sh). Nasceu de um
+# Roda como root no host, a cada 10 minutos, pelo dgclaw-sentinela-agentes.timer (install.sh). Nasceu de um
 # caso real (26/10/2026): o agente de um aluno ficou mudo no Telegram por 2 dias e ninguem avisou.
 #
 # Para cada agente do agentes.json confere, nesta ordem, e para no primeiro problema:
@@ -18,7 +18,10 @@
 # Com problema: tenta UMA vez o reparo, confere de novo e avisa o dono pelo painel (aviso no
 # aparelho e recado ao Admin) e, com o Telegram do agente ligado, pelo bot dele. O mesmo problema
 # do mesmo agente so e tratado de novo depois de DGCLAW_SENTINELA_HORAS horas (padrao 6), mesmo que
-# ele fique bom no meio (cai-volta-cai nao vira reinicio a cada rodada); o estado fica em /var/lib/dgclaw/sentinela/ e o log em /var/log/dgclaw/sentinela.log.
+# ele fique bom no meio (cai-volta-cai nao vira reinicio a cada rodada); o estado fica em /var/lib/dgclaw/sentinela-agentes/ e o log em /var/log/dgclaw/sentinela-agentes.log.
+# Nao confundir com a sentinela do SERVIDOR (seguranca/sentinela, disco e memoria), que usa a pasta e a unidade sem "-agentes".
+# As marcas dela valem aqui: agente parado pelo dono nao vira aviso, e agente bloqueado no teste de isolamento, ou servidor em
+# corte de emergencia, nunca e ligado por esta Sentinela.
 # Agente do Codex: so container e runner (login, turno e Telegram sao do Claude).
 #
 # Testes: bin/test/dgclaw-sentinela.test.sh. Variaveis so para eles: DGCLAW_RAIZ (lib/comum.sh),
@@ -31,13 +34,26 @@ APP_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 # shellcheck source=lib/agentes.sh
 . "$APP_DIR/lib/agentes.sh"
 
-ESTADO="$DG_LIB/sentinela"
-LOGF="$DG_LOG/sentinela.log"
+ESTADO="$DG_LIB/sentinela-agentes"
+LOGF="$DG_LOG/sentinela-agentes.log"
+MARCAS="$DG_LIB/sentinela"
 JANELA=$(( ${DGCLAW_SENTINELA_HORAS:-6} * 3600 ))
 ESPERA="${DGCLAW_TEMPO_ESPERA:-60}"
 TG_API="${DGCLAW_TELEGRAM_API:-https://api.telegram.org}"
 ADMIN_URL="${DGCLAW_ADMIN_URL:-http://127.0.0.1:4300}"
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOGF"; }
+
+# parado_pelo_dono: ha marca do `prumo agente parar` e ela e desta vida do container (o StartedAt bate). Marca de outra vida nao vale.
+parado_pelo_dono() {
+    local m="$MARCAS/parados/$SLUG" antes agora
+    [ -f "$m" ] && [ ! -L "$m" ] || return 1
+    antes="$(head -n 1 "$m" 2>/dev/null)"
+    agora="$(podman inspect -f '{{.State.StartedAt}}' "dgclaw-$SLUG" 2>/dev/null | head -n 1 | tr -cd '[:print:]' | head -c 100)"
+    [ -z "$antes" ] || [ "$antes" = "$agora" ]
+}
+
+# nao_ligar: agente bloqueado pelo teste de isolamento, ou servidor em corte de emergencia.
+nao_ligar() { [ -e "$MARCAS/bloqueados/$SLUG" ] || [ -L "$MARCAS/bloqueados/$SLUG" ] || [ -e "$MARCAS/emergencia-ativa" ]; }
 
 # diagnosticar <depois-do-reparo 0|1>: poe em PROB o codigo do primeiro problema (vazio = tudo bem) e,
 # no caso "turno", o laudo do saude_sessao.py em TURNO. Usa as variaveis do agente da volta (SLUG, URL,
@@ -45,7 +61,7 @@ log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOGF"; }
 diagnosticar() {
     local saude st pty sid ult canais pid t
     PROB=""; TURNO=""
-    [ "$(podman inspect -f '{{.State.Status}}' "dgclaw-$SLUG" 2>/dev/null)" = running ] || { PROB=parado; return; }
+    [ "$(podman inspect -f '{{.State.Status}}' "dgclaw-$SLUG" 2>/dev/null)" = running ] || { parado_pelo_dono || PROB=parado; return; }
     saude="$(curl -fsS --max-time 5 "$URL/api/saude" 2>/dev/null)" || { PROB=runner; return; }
     IFS=$'\t' read -r st pty sid ult < <(jq -r '[.agente.status, .agente.ptyVivo, (.sessionId // "-"), (.ultimaSaidaEm // 0)] | @tsv' <<<"$saude" 2>/dev/null)
     if [ "$PROV" = claude ]; then
@@ -140,7 +156,7 @@ while IFS=$'\t' read -r SLUG NOME URL H TD PROV COFRE; do
     if [ -z "$prob" ]; then find "$ESTADO" -name "$SLUG.*" -mmin +$((JANELA / 60)) -delete; continue; fi
     # Container que nasceu e nunca subiu ("created"): um `agente iniciar` por janela. "exited" nao entra (desligado de proposito).
     mc="$ESTADO/$SLUG.created"
-    if [ "$prob" = parado ] && [ "$(podman inspect -f '{{.State.Status}}' "dgclaw-$SLUG" 2>/dev/null)" = created ] \
+    if [ "$prob" = parado ] && ! nao_ligar && [ "$(podman inspect -f '{{.State.Status}}' "dgclaw-$SLUG" 2>/dev/null)" = created ] \
         && { [ ! -f "$mc" ] || [ $(( $(date +%s) - $(cat "$mc") )) -ge "$JANELA" ]; }; then
         date +%s >"$mc"
         log "$SLUG: container em 'created'; tentando uma vez: prumo agente iniciar $SLUG"
@@ -161,6 +177,8 @@ while IFS=$'\t' read -r SLUG NOME URL H TD PROV COFRE; do
         turno) acao="$(jq -r 'if .recomendacao == "reiniciar" then "reiniciar" else "" end' <<<"$TURNO")" ;;
         *) acao="" ;;
     esac
+    # Corte de emergencia ou agente reprovado no isolamento: so avisa, nao mexe.
+    if [ -n "$acao" ] && nao_ligar; then log "$SLUG: '$prob'; sem reparo automatico (corte de emergencia ou bloqueio de isolamento)"; acao=""; fi
     if [ -n "$acao" ]; then
         log "$SLUG: '$prob'; tentando uma vez: prumo agente $acao $SLUG"
         dgclaw agente "$acao" "$SLUG" >>"$LOGF" 2>&1

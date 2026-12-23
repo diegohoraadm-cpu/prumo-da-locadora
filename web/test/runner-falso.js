@@ -18,7 +18,7 @@ function criarRunnerFalso(opcoes) {
     if (rota === `/api/agents/${o.agenteId}` && req.method === 'GET') {
       rec.estadoPedidos += 1;
       if (o.falhaEstado) return json(503, { success: false, error: 'runner indisponível no teste' });
-      return json(200, { success: true, data: { id: o.agenteId, status: o.status, sessionId: o.sessionId, currentTool: o.currentTool, updatedAt: Date.now(), codexHome: o.codexHome, statusReason: o.statusReason, error: o.erroEstado, motivo: o.motivo, naFila: o.naFila, naFilaTotal: o.naFilaTotal } });
+      return json(200, { success: true, data: { id: o.agenteId, status: o.status, sessionId: o.sessionId, currentTool: o.currentTool, updatedAt: Date.now(), codexHome: o.codexHome, statusReason: o.statusReason, error: o.erroEstado, motivo: o.motivo, naFila: o.naFila, naFilaTotal: o.naFilaTotal, filaTravada: o.filaTravada } });
     }
     if (rota === `/api/agents/${o.agenteId}/uso` && req.method === 'GET') {
       rec.usoPedidos = (rec.usoPedidos || 0) + 1;
@@ -35,6 +35,7 @@ function criarRunnerFalso(opcoes) {
         rec.inputs.push(corpo);
         if (o.falhaInputNaChamada === rec.inputs.length) return json(500, { success: false, error: 'o terminal sumiu no meio', howToFix: 'reinicie o agente' });
         if (o.falhaInput) return json(o.falhaInput.status, o.falhaInput.corpo);
+        if (o.entregaIncertaAviso !== undefined) return json(202, { success: true, data: { enviado: false, entregaIncerta: true, aviso: o.entregaIncertaAviso } });
         const resposta = () => json(202, { success: true, data: { enfileirado: true, aguardando: 'idle' } });
         if (o.seguraInput) return o.seguraInput.then(resposta);
         return resposta();

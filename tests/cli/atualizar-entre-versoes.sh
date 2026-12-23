@@ -193,7 +193,7 @@ else
 fi
 afirma "agente bia: a lista cita o pacote instalado a mao" bash -c "grep -q 'htop-extra' '$LIB'/agentes/bia/perdido-no-recriar-*.txt"
 afirma "agente edu: a lista cita a rotina padrao editada" bash -c "grep -q 'dgclaw-edu-heartbeat.timer' '$LIB'/agentes/edu/perdido-no-recriar-*.txt"
-AVISO_REAL=nao; grep -q 'AVISO DA VERSÃO' "$TMP/p1.txt" && AVISO_REAL=sim
+AVISO_REAL=nao; grep -qE 'AVISO (DA VERSÃO|DESTA ATUALIZAÇÃO)' "$TMP/p1.txt" && AVISO_REAL=sim
 fotografar >"$TMP/foto-depois1.txt"
 FOTO_DIF="$(diff "$TMP/foto-antes.txt" "$TMP/foto-depois1.txt" | grep -c '^[<>]')"
 igual "1a atualizacao: os dados do dono ficaram iguais (fotografia)" "0" "$FOTO_DIF"

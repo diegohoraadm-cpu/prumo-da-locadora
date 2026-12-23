@@ -140,7 +140,7 @@ igual "o comando termina com 0" "0" "$?"
 igual "troca so a linha do ad1 e preserva as outras na ordem" "$(printf 'outro\talta\nad1\tbaixa\nzz\tbaixa\nlinha sem tab\n')" "$(cat "$ETC/prioridades")"
 igual "o arquivo continua 0600" "600" "$(stat -c %a "$ETC/prioridades")"
 afirma "diz que passa a valer no proximo recriar" grep -q 'proxima vez que o agente for recriado' "$TMP/pri.txt"
-afirma "e o comando para valer ja, com o aviso do --forcar" grep -q 'dgclaw agente recriar ad1 --forcar.*O --forcar pula a conferencia de arquivos que so existem dentro do container' "$TMP/pri.txt"
+afirma "e o comando para valer ja, com o aviso do --forcar" grep -q 'prumo agente recriar ad1 --forcar.*O --forcar pula a conferencia de arquivos que so existem dentro do container' "$TMP/pri.txt"
 dgclaw agente prioridade ad1 >"$TMP/pri.txt" 2>&1
 afirma "agora mostra baixa" grep -q 'Prioridade de memoria do agente ad1: baixa' "$TMP/pri.txt"
 dgclaw agente prioridade ad1 normal >"$TMP/pri.txt" 2>&1
@@ -188,7 +188,7 @@ mb_bytes 5000 >"$STUB_ESTADO/uso-dgclaw-pri"
 criar_agente ad1 --nome X
 nega "uso 5000 MB + media 5000 MB = 10000 > 6656: o criar falha" test "$?" -eq 0
 afirma "explica os numeros e a saida certa" grep -q 'com o agente ad1 esta VPS fica no limite de memoria: os 1 agentes usam hoje 5000 MB (media de 5000 MB cada) e, com mais um, a previsao e de 10000 MB para 6656 MB disponiveis (RAM de 8192 MB menos a reserva de 1536 MB para o sistema e o Prumo da Locadora). O certo e aumentar a memoria da VPS ou criar outra VPS para este agente' "$TMP/saida.txt"
-afirma "traz a dica do --mesmo-assim" grep -q 'dgclaw agente criar ad1 ... --mesmo-assim' "$TMP/saida.txt"
+afirma "traz a dica do --mesmo-assim" grep -q 'prumo agente criar ad1 ... --mesmo-assim' "$TMP/saida.txt"
 nega "nenhum container, rede ou casa" bash -c "grep -q '^podman create .*dgclaw-ad1\|^podman network create .*dgclaw-ad1' '$STUB_LOG' || test -e '$LIB/agentes/ad1'"
 nega "nada no agentes.json" grep -q '"ad1"' "$ETC/agentes.json"
 nega "nada reservado no registro" grep -q '^ad1' "$ETC/registro.tsv"
@@ -203,7 +203,7 @@ touch "$STUB_ESTADO/uso-ilegivel"
 criar_agente ad1 --nome X
 nega "sem memory.current legivel o criar falha" test "$?" -eq 0
 afirma "a mensagem diz quais nao foram lidos e por que" grep -q 'Nao consegui ler o uso de memoria de pri (agente ligado sem memory.current legivel' "$TMP/saida.txt"
-afirma "com a dica do --mesmo-assim" grep -q 'dgclaw agente criar ad1 ... --mesmo-assim' "$TMP/saida.txt"
+afirma "com a dica do --mesmo-assim" grep -q 'prumo agente criar ad1 ... --mesmo-assim' "$TMP/saida.txt"
 criar_agente ad1 --nome X --mesmo-assim
 igual "com --mesmo-assim segue" "0" "$?"
 afirma "e o aviso traz o mesmo texto" grep -q 'aviso.*Nao consegui ler o uso de memoria de pri.*por sua conta e risco' "$TMP/saida.txt"
@@ -421,7 +421,7 @@ criar_agente pri --nome X; criar_agente ad --nome X
 dgclaw agente prioridade pri >"$TMP/pri.txt" 2>&1
 afirma "principal: mostra oom, reservation e cgroup-parent registrados" grep -q 'O podman registrou para dgclaw-pri: oom_score_adj -900, memory-reservation 3489660928 bytes, cgroup-parent "dgclaw_principal.slice"' "$TMP/pri.txt"
 afirma "e diz que bate" grep -q 'Isso bate com o papel atual do agente' "$TMP/pri.txt"
-afirma "para aplicar: recriar --forcar com o cuidado do --forcar" grep -q 'Para aplicar: dgclaw agente recriar pri --forcar (o --forcar pula a conferencia' "$TMP/pri.txt"
+afirma "para aplicar: recriar --forcar com o cuidado do --forcar" grep -q 'Para aplicar: prumo agente recriar pri --forcar (o --forcar pula a conferencia' "$TMP/pri.txt"
 nega "nao recomenda mais o reparar para conferir" grep -q 'reparar' "$TMP/pri.txt"
 echo "0|0||" >"$STUB_ESTADO/prio-dgclaw-pri"
 dgclaw agente prioridade pri >"$TMP/pri.txt" 2>&1
@@ -507,16 +507,16 @@ echo "2147483648 100000 100000 1024" >"$STUB_ESTADO/lim-dgclaw-pri"
 echo "2147483648 100000 100000 1024" >"$STUB_ESTADO/lim-dgclaw-ad"
 : >"$STUB_LOG"; dgclaw agente reparar pri >"$TMP/rep.txt" 2>&1
 afirma "o principal sobe para 6656m" grep -q '^podman update --memory-swap=9126805504 --memory=6656m' "$STUB_LOG"
-afirma "o texto manda recriar para sobreviver ao reinicio (vale para todos)" grep -q 'o podman nao guarda o ajuste de memoria do agente pri.*dgclaw agente recriar pri --forcar' "$TMP/rep.txt"
+afirma "o texto manda recriar para sobreviver ao reinicio (vale para todos)" grep -q 'o podman nao guarda o ajuste de memoria do agente pri.*prumo agente recriar pri --forcar' "$TMP/rep.txt"
 : >"$STUB_LOG"; dgclaw agente reparar ad >"$TMP/rep.txt" 2>&1
 afirma "o adicional tambem sobe para 6656m" grep -q '^podman update --memory-swap=9126805504 --memory=6656m' "$STUB_LOG"
 afirma "e o log mostra o papel dele" grep -q 'agente adicional' "$TMP/rep.txt"
-afirma "o texto de reinicio vale tambem para ele" grep -q 'o podman nao guarda o ajuste de memoria do agente ad.*dgclaw agente recriar ad --forcar' "$TMP/rep.txt"
+afirma "o texto de reinicio vale tambem para ele" grep -q 'o podman nao guarda o ajuste de memoria do agente ad.*prumo agente recriar ad --forcar' "$TMP/rep.txt"
 nega "container que ja tem as protecoes: sem info de protecoes" grep -q 'ainda nao tem as protecoes' "$TMP/rep.txt"
 echo "container sem as protecoes do papel atual: so um info, o reparar nao mexe"
 echo "0|0||" >"$STUB_ESTADO/prio-dgclaw-pri"
 : >"$STUB_LOG"; dgclaw agente reparar pri >"$TMP/rep.txt" 2>&1
-afirma "principal: diz que as protecoes entram com o recriar --forcar" grep -q 'ainda nao tem as protecoes de memoria do papel atual do agente pri (principal, protegido).*dgclaw agente recriar pri --forcar' "$TMP/rep.txt"
+afirma "principal: diz que as protecoes entram com o recriar --forcar" grep -q 'ainda nao tem as protecoes de memoria do papel atual do agente pri (principal, protegido).*prumo agente recriar pri --forcar' "$TMP/rep.txt"
 nega "e o reparar nao rodou update de oom, reservation nem cgroup" grep -q '^podman update.*\(oom\|reservation\|cgroup\)' "$STUB_LOG"
 echo "0|0||" >"$STUB_ESTADO/prio-dgclaw-ad"
 dgclaw agente reparar ad >"$TMP/rep.txt" 2>&1
@@ -1061,7 +1061,6 @@ afirma "a mensagem diz que o dpkg-query nao respondeu no prazo" grep -q "dpkg-qu
 nega "e nada foi parado nem removido" grep -q '^podman stop\|^podman rm' "$STUB_LOG"
 rm -f "$STUB_ESTADO/inventario-demora"
 
-fim
 
 echo "trava por agente: agente chamado limites nao colide com a trava global"
 nova_raiz
@@ -1071,3 +1070,5 @@ echo "2147483648 100000 100000 1024" >"$STUB_ESTADO/lim-dgclaw-limites"
 dgclaw agente reparar limites >"$TMP/rep.txt" 2>&1
 igual "o reparar do agente 'limites' termina sem esperar por si mesmo" "0" "$?"
 afirma "a trava do agente fica em travas/agentes/" test -f "$ETC/travas/agentes/limites.lock"
+
+fim

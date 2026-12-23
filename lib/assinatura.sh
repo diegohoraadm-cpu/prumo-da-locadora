@@ -21,7 +21,7 @@
 #     na primeira adocao).
 #   - Primeira adocao: quem ainda nao tem a ancora nao tem como conferir a versao que a traz. Esse e o unico
 #     momento sem verificacao: o aviso mostra a impressao digital da chave que passa a valer, para
-#     conferir com a publicada FORA do repositorio em https://cpdf.ai/dgclaw/allowed_signers. Quem quer evitar ate isso entrega o
+#     conferir com a publicada FORA do repositorio em um canal fora do GitHub. Quem quer evitar ate isso entrega o
 #     arquivo de fora com --chave-assinatura, ou recusa a adocao com --exigir-assinatura.
 #   - So assinatura SSH vale: tag assinada em outro formato (OpenPGP, X.509) e recusada, e o git roda sem
 #     config global nem de sistema, sem hooks, com o programa de assinatura e o arquivo de chaves fixados
@@ -108,13 +108,13 @@ _ass_ancora() {
         if [ ! -s "$ATU_CHAVE_EXTERNA" ]; then
             rm -f "$tmp"
             falha "o arquivo de chaves '$ATU_CHAVE_EXTERNA' (--chave-assinatura) nao existe ou esta vazio." \
-                  "peca a quem mantem o Prumo da Locadora o arquivo allowed_signers (conferido pelo bloco de docs/ASSINATURA.md, secao Onde conferir a chave) e passe o caminho certo. Nada foi mudado."
+                  "peca a quem mantem o Prumo da Locadora o arquivo allowed_signers e passe o caminho certo. Nada foi mudado."
         fi
         cp "$ATU_CHAVE_EXTERNA" "$tmp"
         if ! _ass_chaves_validas "$tmp"; then
             rm -f "$tmp"
             falha "o arquivo de chaves '$ATU_CHAVE_EXTERNA' nao tem nenhuma chave valida (ou tem uma linha cert-authority, que nao e aceita)." \
-                  "peca a quem mantem o Prumo da Locadora o allowed_signers certo (conferido pelo bloco de docs/ASSINATURA.md, secao Onde conferir a chave). Nada foi mudado."
+                  "peca a quem mantem o Prumo da Locadora o allowed_signers certo. Nada foi mudado."
         fi
         ATU_ASSINATURA_CHAVE="$tmp"
         ASS_ORIGEM="o arquivo que voce entregou ($ATU_CHAVE_EXTERNA)"
@@ -125,7 +125,7 @@ _ass_ancora() {
         if ! _ass_chaves_validas "$tmp"; then
             rm -f "$tmp"
             falha "a chave de assinatura gravada em $ASS_ANCORA esta ilegivel ou invalida." \
-                  "nao instalei nada. Entregue o arquivo de fora (conferido pelo bloco de docs/ASSINATURA.md, secao Onde conferir a chave): sudo prumo atualizar --exigir-assinatura --chave-assinatura <allowed_signers> (veja docs/ASSINATURA.md)."
+                  "nao instalei nada. Entregue o arquivo de fora: sudo prumo atualizar --exigir-assinatura --chave-assinatura <allowed_signers> (veja docs/ASSINATURA.md)."
         fi
         ATU_ASSINATURA_CHAVE="$tmp"
         ASS_ORIGEM="a chave gravada nesta maquina ($ASS_ANCORA)"
@@ -135,7 +135,7 @@ _ass_ancora() {
     ATU_ASSINATURA_CHAVE=""
     if _ass_ja_ativada; then
         falha "esta maquina ja confere a assinatura das versoes (marcador $ASS_ATIVADA), mas a chave gravada ($ASS_ANCORA) sumiu ou esta vazia. Voltar ao modo sem conferencia nao e permitido." \
-              "nao instalei nada. Se foi voce quem apagou, entregue o arquivo de fora (conferido pelo bloco de docs/ASSINATURA.md, secao Onde conferir a chave): sudo prumo atualizar --exigir-assinatura --chave-assinatura <allowed_signers>. Se nao foi, trate como incidente e avise quem mantem o Prumo da Locadora."
+              "nao instalei nada. Se foi voce quem apagou, entregue o arquivo de fora: sudo prumo atualizar --exigir-assinatura --chave-assinatura <allowed_signers>. Se nao foi, trate como incidente e avise quem mantem o Prumo da Locadora."
     fi
     return 0
 }
@@ -210,16 +210,19 @@ assinatura_inicializar_instalacao() (
     _ass_area_protegida
     command -v ssh-keygen >/dev/null || falha "falta ssh-keygen para conferir a chave pública." "instale o pacote openssh-client e repita."
     if [ -e "$ASS_ANCORA" ]; then
-        _ass_chaves_validas "$ASS_ANCORA" || falha "a chave de assinatura instalada é inválida." "recupere a chave por um canal de confiança (conferida pelo bloco de docs/ASSINATURA.md, secao Onde conferir a chave)."
+        _ass_chaves_validas "$ASS_ANCORA" || falha "a chave de assinatura instalada é inválida." "recupere a chave por um canal de confiança."
         [ -e "$ASS_ATIVADA" ] || (umask 022; date +%F > "$ASS_ATIVADA") || return 1
         [ -e "$ASS_MARCO_EXTERNO" ] || (umask 022; set -C; : > "$ASS_MARCO_EXTERNO")
         return
     fi
     if _ass_ja_ativada; then
-        falha "a chave da instalação já protegida está ausente." "recupere a chave por um canal de confiança (conferida pelo bloco de docs/ASSINATURA.md, secao Onde conferir a chave) antes de continuar."
+        falha "a chave da instalação já protegida está ausente." "recupere a chave por um canal de confiança antes de continuar."
     fi
+    # Prumo da Locadora: as nossas versoes ainda nao sao assinadas, entao o pacote nao traz chave e a instalacao segue sem
+    # conferencia (docs/ASSINATURA.md). Quem ja ativou a protecao nunca chega aqui: recusa logo acima.
+    if [ ! -e "$fonte" ] && [ ! -L "$fonte" ]; then return 0; fi
     if [ ! -f "$fonte" ] || [ -L "$fonte" ]; then
-        falha "falta a chave pública da distribuição." "confira a origem e a integridade do pacote."
+        falha "a chave pública da distribuição não é um arquivo comum." "confira a origem e a integridade do pacote."
     fi
     temp=$(mktemp -d "$DG_ETC/.assinatura.XXXXXXXX") || return 1
     trap 'rm -rf -- "$temp"' EXIT
@@ -229,7 +232,7 @@ assinatura_inicializar_instalacao() (
     chmod 755 "$temp" || return 1
     mv -T -- "$temp" "$ASS_DIR" || falha "não consegui inicializar a pasta de assinatura." "confira o estado existente e o espaço em $DG_ETC."
     [ -e "$ASS_MARCO_EXTERNO" ] || (umask 022; set -C; : > "$ASS_MARCO_EXTERNO") || return 1
-    info "Chave de assinatura gravada. Confira a impressão digital com a que o bloco da seção Onde conferir a chave (docs/ASSINATURA.md) mostra para o arquivo de https://cpdf.ai/dgclaw/allowed_signers:"
+    info "Chave de assinatura gravada. Confira a impressão digital com a que o suporte do Prumo da Locadora informou:"
     _ass_impressoes "$ASS_ANCORA"
 )
 
@@ -285,19 +288,19 @@ _ass_aviso_adocao() {
     local para="$1" tmp imp
     if [ "$ATU_EXIGIR_ASSINATURA" = 1 ]; then
         falha "esta instalacao ainda nao tem a chave de assinatura das versoes, e voce pediu --exigir-assinatura, entao nao baixei nada." \
-              "peca a quem mantem o Prumo da Locadora o arquivo allowed_signers (baixado de https://cpdf.ai/dgclaw/allowed_signers e conferido pelo bloco de docs/ASSINATURA.md, secao Onde conferir a chave) e rode: sudo prumo atualizar --exigir-assinatura --chave-assinatura <arquivo>. Veja docs/ASSINATURA.md. Nada foi mudado."
+              "peca a quem mantem o Prumo da Locadora o arquivo allowed_signers e rode: sudo prumo atualizar --exigir-assinatura --chave-assinatura <arquivo>. Veja docs/ASSINATURA.md. Nada foi mudado."
     fi
     if [ -n "$para" ] && tmp="$(mktemp)" && _git show "$para:$ASS_ARQ_REL" >"$tmp" 2>/dev/null && [ -s "$tmp" ]; then
         imp="$(_ass_impressoes "$tmp")"
         aviso "esta e a atualizacao em que o Prumo da Locadora passa a conferir a assinatura das versoes. Como a sua instalacao ainda nao tem a chave, esta vez nao da para conferir: a chave vem junto com a versao nova."
         printf '   Impressao digital da chave que passa a valer:\n' >&2
         printf '%s\n' "$imp" | sed 's/^/     /' >&2
-        printf '   Confira se ela e SHA256:P/OPSGe6eR7cbh6tn5BGzP6hyGcUGErdh4wuPKxhaTw, a mesma publicada fora do repositorio em https://cpdf.ai/dgclaw/allowed_signers. Se for diferente, nao siga: interrompa agora (Ctrl+C) ou volte com sudo prumo atualizar --voltar <backup>.\n' >&2
+        printf '   Confira se ela e a mesma que o suporte do Prumo da Locadora informou. Se for diferente, nao siga: interrompa agora (Ctrl+C) ou volte com sudo prumo atualizar --voltar <backup>.\n' >&2
         printf '   Para nao depender disto, entregue o arquivo de chaves de fora: sudo prumo atualizar --exigir-assinatura --chave-assinatura <arquivo> (veja docs/ASSINATURA.md).\n' >&2
         rm -f "$tmp"
     else
         [ -z "${tmp:-}" ] || rm -f "$tmp"
-        info "esta versao ainda nao traz a chave de assinatura (seguranca/assinatura/allowed_signers), entao a atualizacao nao confere assinatura; ela passa a valer na versao que trouxer a chave."
+        info "as versoes do Prumo da Locadora ainda nao sao assinadas, entao a atualizacao segue a main do repositorio oficial, sem conferir assinatura."
     fi
 }
 

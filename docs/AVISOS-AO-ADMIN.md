@@ -100,17 +100,13 @@ O resumo do que mudou está na faixa do painel, em "Ver o que mudou".
 
 Não atualize às cegas. Siga `/opt/dgclaw/app/docs/ATUALIZAR.md` **desde o começo**, sem pular para a simulação:
 
-1. Antes de qualquer `prumo atualizar`, faça a conferência da chave de assinatura no site oficial (o comando está no
-   item 2b de "O que o comando faz, na ordem"). **Com a chave ausente ou divergente, a análise para aqui**: não simule,
-   não grave parecer, não instale, e avise o dono com a mensagem fixa que o roteiro traz para o caso.
-2. Só com "OK", simule com `sudo prumo atualizar --exigir-assinatura --simular` e leia o relatório inteiro, cruzando
-   com o que o dono usa no dia a dia. Se o comando responder `nada novo para instalar`, pare aqui e não
-   grave parecer: há mudanças que ainda não viraram versão assinada (nesse caso ele não gera relatório, e um relatório
-   antigo não serve). Diga isso ao dono em uma linha, sem oferecer a instalação, e que ele pode pedir uma nova
-   conferência quando quiser.
+1. Simule com `sudo prumo atualizar --simular` e leia o relatório inteiro, com a seção do que este Prumo da Locadora
+   usa e o que a versão nova toca, cruzando com o que o dono usa no dia a dia (rotinas, scripts, dados, fluxos).
+2. Se o comando responder `nada novo para instalar`, pare aqui e não grave parecer (um relatório antigo não serve).
+   Diga isso ao dono em uma linha, sem oferecer a instalação.
 3. Conte ao dono, pelo chat e em palavras simples, que saiu uma versão nova, se a atualização é segura e o que ele
    ganha com ela, e diga que o resumo também está na faixa do painel.
-4. O parecer também leva a opção: `sudo prumo atualizar --exigir-assinatura --parecer segura --commit <commit do
+4. Grave o parecer: `sudo prumo atualizar --parecer segura --commit <commit do
    DESTINO> --motivo "<uma frase>"` (ou `--parecer arriscada`, que bloqueia a instalação e vira um alerta).
 5. **Não** instale sem o sim explícito do dono.
 

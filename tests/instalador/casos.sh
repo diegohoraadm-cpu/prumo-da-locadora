@@ -1919,6 +1919,17 @@ caso_trava_do_web_env_abandonada_e_removida() {
     limpar_cenario
 }
 
+caso_assinatura_sem_chave_no_pacote_instala_e_nao_ativa() {
+    # As versoes do Prumo da Locadora nao sao assinadas: o repositorio nao traz chave, e a chave do projeto original aqui
+    # faria todo servidor recusar as nossas versoes (docs/ASSINATURA.md).
+    novo_cenario
+    nega "o repositorio nao traz chave de assinatura" test -e "$REPO/seguranca/assinatura/allowed_signers"
+    afirma "a instalacao termina sem a chave" instalacao_basica
+    nega "nada foi ativado" test -e "$RAIZ/etc/dgclaw/assinatura"
+    nega "nem o marcador de fora da pasta" test -e "$RAIZ/etc/dgclaw/assinatura-ativada"
+    limpar_cenario
+}
+
 caso_assinatura_primeira_atualizacao() {
     novo_cenario
     local estado="$RAIZ/etc/dgclaw/assinatura" fonte="$FALSO/seguranca/assinatura/allowed_signers"
@@ -1926,6 +1937,7 @@ caso_assinatura_primeira_atualizacao() {
     export GIT_AUTHOR_NAME=teste GIT_AUTHOR_EMAIL=teste@localhost GIT_COMMITTER_NAME=teste GIT_COMMITTER_EMAIL=teste@localhost
     git init -q -b main "$FALSO" || { afirma "preparação Git da instalação" false; return 1; }
     ssh-keygen -q -t ed25519 -N '' -f "$TMP/assinante" || { afirma "preparação Git da instalação" false; return 1; }
+    mkdir -p "$FALSO/seguranca/assinatura"
     printf 'releases namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$TMP/assinante.pub")" > "$fonte"
     git -C "$FALSO" add . || { afirma "preparação Git da instalação" false; return 1; }
     git -C "$FALSO" commit -qm inicial || { afirma "preparação Git da instalação" false; return 1; }
@@ -1950,7 +1962,8 @@ caso_assinatura_primeira_atualizacao() {
     afirma "a candidata assinada passa na simulação" env "${ENV_BASE[@]}" DGCLAW_ATUALIZAR_LIVRE_MIN_MB=1 "$cli" atualizar --simular
     # Reinstalar com outra distribuição não pode trocar a âncora já estabelecida.
     cp "$estado/allowed_signers" "$TMP/chave-estabelecida"
-    cp "$REPO/seguranca/assinatura/allowed_signers" "$fonte"
+    ssh-keygen -q -t ed25519 -N '' -f "$TMP/outra" || { afirma "chave de outra distribuição" false; return 1; }
+    printf 'releases namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$TMP/outra.pub")" > "$fonte"
     afirma "reinstalação preserva a instalação" instalacao_basica
     afirma "a chave anterior continua valendo" cmp "$TMP/chave-estabelecida" "$estado/allowed_signers"
     rm "$estado/allowed_signers"

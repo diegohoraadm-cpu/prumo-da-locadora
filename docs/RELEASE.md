@@ -71,8 +71,7 @@ nesse caso não crie a tag.
   [ "$(printf '%s\n%s\n' "$ANTES" "$VERSAO" | sort -V | tail -n 1)" = "$VERSAO" ]  # e subiu
   [ "$(git cat-file -t "$SHA")" = commit ]
   [ "$(git show "$SHA":VERSION)" = "$VERSAO" ]         # o commit tem a versão certa
-  : "${CHAVE_SSH:?defina o caminho da chave privada de releases na máquina que assina}"
-  git -c gpg.format=ssh -c gpg.ssh.program=/usr/bin/ssh-keygen -c user.signingkey="$CHAVE_SSH" tag -s "v$VERSAO" "$SHA" -m "Prumo da Locadora $VERSAO"
+  git tag -a "v$VERSAO" "$SHA" -m "Prumo da Locadora $VERSAO"
   echo "tag v$VERSAO criada em $SHA"
 )
 ```
@@ -92,16 +91,10 @@ ser de outro clone), e a tag local é conferida contra ele antes do push.
     -q "select(.state==\"MERGED\" and .baseRefName==\"main\" and .headRefName==\"release/v$VERSAO\").mergeCommit.oid")"
   [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
   OFICIAL=https://github.com/DGatoM/DG-Claw.git
-  TAG_OID="$(git rev-parse --verify "refs/tags/v$VERSAO")"
-  [ "$(git cat-file -t "$TAG_OID")" = tag ]                  # tag anotada, não leve
-  [ "$(git rev-parse "$TAG_OID^{commit}")" = "$SHA" ]       # a tag local aponta para o SHA do merge
+  [ "$(git cat-file -t "refs/tags/v$VERSAO")" = tag ]                  # tag anotada, não leve
+  [ "$(git rev-parse "refs/tags/v$VERSAO^{commit}")" = "$SHA" ]       # a tag local aponta para o SHA do merge
   [ -s "$NOTAS" ]                                                 # o arquivo de notas existe e tem texto
-  : "${SIGNATARIOS:?informe o caminho absoluto do allowed_signers oficial, baixado de https://cpdf.ai/dgclaw/allowed_signers e conferido}"
-  [[ "$SIGNATARIOS" = /* && -s "$SIGNATARIOS" ]]
-  [ "$(git cat-file tag "$TAG_OID" | sed -n '1,/^$/{s/^tag //p;}')" = "v$VERSAO" ]
-  git -c gpg.format=ssh -c gpg.ssh.program=/usr/bin/ssh-keygen -c gpg.program=/bin/false -c gpg.x509.program=/bin/false -c gpg.ssh.allowedSignersFile="$SIGNATARIOS" verify-tag "$TAG_OID"
-  git push --no-follow-tags "$OFICIAL" "$TAG_OID:refs/tags/v$VERSAO"
-  [ "$(git ls-remote --refs "$OFICIAL" "refs/tags/v$VERSAO" | cut -f1)" = "$TAG_OID" ]
+  git push --no-follow-tags "$OFICIAL" "refs/tags/v$VERSAO:refs/tags/v$VERSAO"
   [ "$(git ls-remote "$OFICIAL" "refs/tags/v$VERSAO^{}" | cut -f1)" = "$SHA" ]   # a tag no repositório oficial também
   gh release create "v$VERSAO" -R DGatoM/DG-Claw --verify-tag --title "Prumo da Locadora $VERSAO" --notes-file "$NOTAS"
 )
@@ -115,9 +108,9 @@ runner e o primeiro cabeçalho lançado do CHANGELOG dizem o mesmo número. O `p
 
 ## Assinatura da tag
 
-Toda versão usa uma tag assinada com a chave SSH do projeto. A chave privada fica na máquina
-que assina. A impressão digital pública acompanha as notas de release e é divulgada também em
-https://cpdf.ai/dgclaw/allowed_signers (fonte fora do GitHub). Consulte o [procedimento de assinatura](ASSINATURA.md). Se a chave for trocada, o hash e a impressão digital escritos no bloco de conferência (README.md, INSTALL.md e ASSINATURA.md) e na mensagem de primeira adoção do `lib/assinatura.sh` também precisam ser atualizados.
+Hoje a tag é **anotada** (`git tag -a`). Quando a assinatura das versões for ligada (`docs/ASSINATURA.md`), a tag passa a ser assinada com a chave SSH do projeto
+(no mesmo bloco do passo 2, a linha da tag vira `git tag -s "v$VERSAO" "$SHA" -m "Prumo da Locadora $VERSAO"`), e **sem a chave não se publica**: não crie a tag de outro
+jeito para contornar. Até lá, siga o passo 2 como está.
 
 ## Por que o aviso às vezes mostra o commit
 

@@ -77,8 +77,11 @@ afirma "com dois backups que ainda servem, nenhum e oferecido" grep -q 'Nenhum p
 afirma "diz quantos existem" grep -q '^Backups guardados: 2, ocupando ' "$TMP/o4.txt"
 FALSOS="$TMP/backups-falsos"; GUARDADOS="$TMP/backups-guardados"
 mv "$BACKUPS" "$GUARDADOS"; mkdir -p "$BACKUPS"
-# falso <pasta> <motivo> <casas>: uma pasta de backup so com o manifesto.
-falso() { mkdir -p "$BACKUPS/$1"; printf 'criado_em=x\nmotivo=%s\nversao=1.0.0\ncasas_dos_agentes_no_backup=%s\n' "$2" "$3" >"$BACKUPS/$1/MANIFESTO.txt"; }
+# falso <pasta> <motivo> <casas>: copia de um backup de verdade (com ou sem as casas), com outro motivo.
+falso() {
+    local de; de="$GUARDADOS/$(basename "$B1")"; [ "$3" = sim ] || de="$GUARDADOS/$(basename "$B2")"
+    cp -a "$de" "$BACKUPS/$1"; sed -i "s/^motivo=.*/motivo=$2/" "$BACKUPS/$1/MANIFESTO.txt"
+}
 falso 20260101-010101 atualizar sim
 falso 20260102-010101-manual manual sim
 falso 20260103-010101-antes-de-restaurar antes-de-restaurar sim
@@ -96,6 +99,13 @@ oferecidos="$(sed -n "s|^  $BACKUPS/||p" "$TMP/o4b.txt" | tr '\n' ' ')"
 igual "oferece so os que nao servem mais para voltar atras" "20260101-010101 20260102-010101-manual 20260103-020202 20260107-010101-manual " "$oferecidos"
 afirma "diz que nada sai sozinho e pede o ok do dono" bash -c "grep -q 'Eles nao saem sozinhos' '$TMP/o4b.txt' && grep -q 'com o seu ok' '$TMP/o4b.txt'"
 igual "listar nao apagou nada" "12" "$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d | wc -l)"
+for ruim in 20260105-010101 20260106-010101-manual 20260108-010101-manual; do
+    cp -a "$BACKUPS/$ruim/dados.tar.gz" "$TMP/dados-bom.tar.gz"
+    printf 'lixo' >"$BACKUPS/$ruim/dados.tar.gz"
+    dgclaw backup listar >"$TMP/o4d.txt" 2>&1; rc=$?
+    afirma "com $ruim corrompido, nenhum e oferecido e ele diz qual" bash -c "[ $rc = 0 ] && grep -q 'o backup $ruim, que deveria ficar, nao passou na conferencia' '$TMP/o4d.txt' && ! grep -q 'podem sair, se o dono quiser' '$TMP/o4d.txt'"
+    cp -a "$TMP/dados-bom.tar.gz" "$BACKUPS/$ruim/dados.tar.gz"
+done
 : >"$BACKUPS/.restauracao-pendente-x"
 dgclaw backup listar >"$TMP/o4c.txt" 2>&1
 afirma "com uma restauracao parada no meio, nenhum e oferecido" grep -q 'Nenhum precisa sair' "$TMP/o4c.txt"

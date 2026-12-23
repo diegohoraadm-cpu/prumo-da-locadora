@@ -7,7 +7,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [1.1.1] - 2026-12-23 (Prumo da Locadora)
 
-- **Os backups antigos deixam de se acumular sem ninguém ver.** Cada atualização guarda um backup completo, e nenhum sai sozinho. Agora a lista de backups e o resumo da atualização dizem quantos existem, quanto ocupam e quais já podem sair. O Admin só apaga com o seu ok, pasta por pasta. Ficam sempre os que servem para voltar atrás: o mais recente, o mais recente com a memória dos assistentes, o da última atualização e os feitos antes de uma restauração.
+- **Os backups antigos deixam de se acumular sem ninguém ver.** Cada atualização guarda um backup completo, e nenhum sai sozinho. Agora o resumo da atualização diz quantos existem e quanto ocupam, e a lista de backups mostra quais já podem sair, depois de conferir que os que ficam estão inteiros. O Admin só apaga com o seu ok, pasta por pasta. Ficam sempre os que servem para voltar atrás: o mais recente, o mais recente com a memória dos assistentes, o da última atualização e os feitos antes de uma restauração.
 - **As imagens de versões antigas saem na faxina.** Cada versão deixava no servidor a imagem usada para montar os assistentes. A faxina do disco agora tira as antigas e mantém a instalada, a anterior e qualquer uma em uso. Voltar de versão continua funcionando.
 - **O alerta de disco olha também os backups.** A lista das maiores pastas não incluía a deles, e o aviso podia chegar sem mostrar uma das causas mais comuns.
 - **Segurança:** versões corrigidas de dois componentes do WhatsApp (`axios` e `semver`).

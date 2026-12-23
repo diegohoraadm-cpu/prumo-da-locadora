@@ -388,7 +388,10 @@ atualizar_montar_resumo() {
     printf '  Versao:  %s (%s) -> %s (%s)\n' "$va" "${ATU_COMMIT_ANTIGO:0:10}" "$vn" "${cn:0:10}"
     printf '  Backup:  %s\n' "$ATU_BACKUP"
     printf '  Para voltar atras: sudo prumo atualizar --voltar %s\n' "$ATU_BACKUP"
-    if [ "$ENSAIO" != 1 ]; then backup_resumo | sed 's/^/  /'; fi
+    if [ "$ENSAIO" != 1 ]; then
+        backup_contagem | sed 's/^/  /'
+        printf '  Para ver quais backups antigos ja podem sair: sudo prumo backup listar\n'
+    fi
     printf '  Agentes que ficaram bem: %s\n' "${oks:-nenhum}"
     personalizacoes_linha_resumo
     for slug in $ATU_TELA_SEM_SENHA; do printf '  Tela sem senha: %s\n' "$(tela_texto_sem_senha "$slug")"; done

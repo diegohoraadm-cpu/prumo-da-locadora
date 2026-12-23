@@ -58,15 +58,16 @@ Mostra, para cada pasta: a data, o motivo, a versão, o tamanho e se as casas do
 sem `MANIFESTO.txt` aparece como "incompleto": o backup foi interrompido (disco cheio, por exemplo) e não
 serve para restaurar.
 
-No fim, a lista diz quantos backups existem, quanto ocupam e **quais já podem sair**. O mesmo resumo aparece
-quando uma atualização termina. Ele nunca oferece os que servem para voltar atrás:
+No fim, a lista diz quantos backups existem, quanto ocupam e **quais já podem sair**. A quantidade e o tamanho
+aparecem também no resumo de cada atualização. Ele nunca oferece os que servem para voltar atrás:
 
 - o mais recente, e o mais recente com as casas dos agentes;
 - o da última atualização (é ele que permite voltar de versão);
 - os `antes-de-restaurar` e `antes-de-voltar`;
 - os incompletos com menos de um dia (podem estar sendo feitos agora).
 
-Enquanto houver uma restauração parada no meio, nenhum é oferecido.
+Antes de indicar algum, o comando abre e confere os que ficam (pode levar alguns minutos). Se um deles não passar na
+conferência, ou se houver uma restauração parada no meio, nenhum é oferecido.
 
 ### Apagar os antigos
 

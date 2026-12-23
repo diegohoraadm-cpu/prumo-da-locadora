@@ -66,19 +66,21 @@ aparecem também no resumo de cada atualização. Ele nunca oferece os que serve
 - os `antes-de-restaurar` e `antes-de-voltar`;
 - os incompletos com menos de um dia (podem estar sendo feitos agora).
 
-Antes de indicar algum, o comando abre e confere os que ficam (pode levar alguns minutos). Se um deles não passar na
-conferência, ou se houver uma restauração parada no meio, nenhum é oferecido.
+Antes de indicar algum, o comando abre e confere todos os que ficam (pode levar alguns minutos). Se um deles não passar
+na conferência, ou se houver uma restauração ou atualização rodando ou parada no meio, nenhum é oferecido.
 
 ### Apagar os antigos
 
 O sistema só mostra; quem decide é o dono. O roteiro do Admin:
 
-1. Rode `sudo dgclaw backup listar` na hora e use só os nomes que ela diz que podem sair.
-2. Confira que não há atualização nem restauração rodando (`systemctl list-units 'dgclaw-*'`).
-3. Mostre ao dono cada pasta, com a data e o tamanho, diga que apagar não tem volta e espere o ok de cada uma.
+1. Rode `sudo dgclaw backup listar` e use só os nomes que ela diz que podem sair.
+2. Mostre ao dono cada pasta, com a data e o tamanho, diga que apagar não tem volta e espere o ok de cada uma.
    Se ele quiser guardar alguma, copie-a antes para fora do servidor (abaixo).
-4. Apague uma pasta por vez, pelo caminho completo e escrito por extenso (nunca com `*` nem com variável).
-5. Rode a lista de novo e conte quanto espaço voltou.
+3. Com o ok, rode a lista **de novo**: ela não indica nenhum se uma restauração ou atualização tiver começado.
+4. Apague uma pasta por vez, pelo caminho completo e escrito por extenso (nunca com `*` nem com variável), e sob a
+   trava da restauração: comece o comando com `flock -s -n /run/dgclaw-travas/casas.lock`. Assim ele não roda durante uma
+   restauração, e uma restauração pedida nessa hora espera. Não comece uma atualização enquanto apaga.
+5. Rode a lista mais uma vez e conte quanto espaço voltou.
 
 ## Restaurar
 

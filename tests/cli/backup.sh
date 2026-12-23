@@ -99,16 +99,37 @@ oferecidos="$(sed -n "s|^  $BACKUPS/||p" "$TMP/o4b.txt" | tr '\n' ' ')"
 igual "oferece so os que nao servem mais para voltar atras" "20260101-010101 20260102-010101-manual 20260103-020202 20260107-010101-manual " "$oferecidos"
 afirma "diz que nada sai sozinho e pede o ok do dono" bash -c "grep -q 'Eles nao saem sozinhos' '$TMP/o4b.txt' && grep -q 'com o seu ok' '$TMP/o4b.txt'"
 igual "listar nao apagou nada" "12" "$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d | wc -l)"
-for ruim in 20260105-010101 20260106-010101-manual 20260108-010101-manual; do
+for ruim in 20260105-010101 20260106-010101-manual 20260108-010101-manual 20260103-010101-antes-de-restaurar 20260104-010101-antes-de-voltar 20260102-020202; do
     cp -a "$BACKUPS/$ruim/dados.tar.gz" "$TMP/dados-bom.tar.gz"
     printf 'lixo' >"$BACKUPS/$ruim/dados.tar.gz"
     dgclaw backup listar >"$TMP/o4d.txt" 2>&1; rc=$?
     afirma "com $ruim corrompido, nenhum e oferecido e ele diz qual" bash -c "[ $rc = 0 ] && grep -q 'o backup $ruim, que deveria ficar, nao passou na conferencia' '$TMP/o4d.txt' && ! grep -q 'podem sair, se o dono quiser' '$TMP/o4d.txt'"
     cp -a "$TMP/dados-bom.tar.gz" "$BACKUPS/$ruim/dados.tar.gz"
 done
+# em_uso <descricao>: a lista sai com 0, explica e nao indica nenhum.
+em_uso() {
+    dgclaw backup listar >"$TMP/o4c.txt" 2>&1; rc=$?
+    afirma "$1: nenhum e oferecido, com o motivo" bash -c "[ $rc = 0 ] && grep -q 'ha uma restauracao ou uma atualizacao em andamento' '$TMP/o4c.txt' && ! grep -q 'podem sair, se o dono quiser' '$TMP/o4c.txt'"
+}
 : >"$BACKUPS/.restauracao-pendente-x"
-dgclaw backup listar >"$TMP/o4c.txt" 2>&1
-afirma "com uma restauracao parada no meio, nenhum e oferecido" grep -q 'Nenhum precisa sair' "$TMP/o4c.txt"
+em_uso "restauracao parada no meio"
+rm "$BACKUPS/.restauracao-pendente-x"
+exec 7>"$RAIZ/run/dgclaw-travas/casas.lock"
+flock -x 7
+em_uso "restauracao rodando (trava exclusiva)"
+flock -u 7
+flock -s 7
+dgclaw backup listar >"$TMP/o4e.txt" 2>&1
+afirma "comando de agente em paralelo (trava compartilhada) nao atrapalha" grep -q 'podem sair, se o dono quiser' "$TMP/o4e.txt"
+exec 7>&-
+( exec -a dgclaw-de-mentira sleep 60 ) & falso_pid=$!
+printf '%s\n' "$falso_pid" >"$LIB/atualizando"
+sleep 0.3
+em_uso "atualizacao rodando"
+kill "$falso_pid"; wait "$falso_pid" 2>/dev/null
+dgclaw backup listar >"$TMP/o4e.txt" 2>&1
+afirma "pid de atualizacao que ja morreu nao conta" grep -q 'podem sair, se o dono quiser' "$TMP/o4e.txt"
+rm "$LIB/atualizando"
 mv "$BACKUPS" "$TMP/backups-de-mentira"; mv "$GUARDADOS" "$BACKUPS"
 
 echo "restaurar: backup de outra versao"

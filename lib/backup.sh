@@ -339,12 +339,12 @@ _backup_nomes() {
     find "$DG_BACKUPS" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E "$BACKUP_NOME_RX" | sort || true
 }
 
-# backup_escolher: separa os backups em BKP_TODOS, BKP_PODEM (os que nao sao necessarios para voltar atras) e BKP_FICAM (o
-# mais recente, o mais recente com as casas dos agentes e o da ultima atualizacao). Tambem ficam, sem entrar em BKP_FICAM,
-# os feitos antes de restaurar ou de voltar, os de motivo desconhecido e os sem manifesto com menos de um dia (podem estar
-# sendo feitos agora). Com uma restauracao parada no meio, nenhum pode sair.
+# backup_escolher: separa os backups em BKP_TODOS, BKP_PODEM (os que nao sao necessarios para voltar atras) e BKP_FICAM
+# (todos os outros que tem manifesto: o mais recente, o mais recente com as casas dos agentes, o da ultima atualizacao, os
+# feitos antes de restaurar ou de voltar e os de motivo desconhecido). Sem manifesto, so pode sair o que tem mais de um dia:
+# os outros podem estar sendo feitos agora.
 backup_escolher() {
-    local n m motivo limite reg recente="" com_casas="" de_atualizar=""
+    local n m motivo limite recente="" com_casas="" de_atualizar=""
     BKP_TODOS=(); BKP_PODEM=(); BKP_FICAM=()
     while IFS= read -r n; do
         BKP_TODOS+=("$n")
@@ -354,9 +354,6 @@ backup_escolher() {
         if [ "$(_env_de "$m" casas_dos_agentes_no_backup)" = sim ]; then com_casas="$n"; fi
         if [ "$(_env_de "$m" motivo)" = atualizar ]; then de_atualizar="$n"; fi
     done < <(_backup_nomes)
-    for reg in "$DG_BACKUPS"/.restauracao-pendente-*; do
-        if [ -e "$reg" ] || [ -L "$reg" ]; then return 0; fi
-    done
     limite="$(date -d '1 day ago' +%Y%m%d%H%M%S)" || return 0
     for n in "${BKP_TODOS[@]}"; do
         m="$DG_BACKUPS/$n/MANIFESTO.txt"
@@ -364,10 +361,26 @@ backup_escolher() {
             if [ "${n:0:8}${n:9:6}" -lt "$limite" ]; then BKP_PODEM+=("$n"); fi
             continue
         fi
-        if [ "$n" = "$recente" ] || [ "$n" = "$com_casas" ] || [ "$n" = "$de_atualizar" ]; then BKP_FICAM+=("$n"); continue; fi
         motivo="$(_env_de "$m" motivo)"
-        if [ "$motivo" = manual ] || [ "$motivo" = atualizar ]; then BKP_PODEM+=("$n"); fi
+        if [ "$n" = "$recente" ] || [ "$n" = "$com_casas" ] || [ "$n" = "$de_atualizar" ]; then BKP_FICAM+=("$n")
+        elif [ "$motivo" = manual ] || [ "$motivo" = atualizar ]; then BKP_PODEM+=("$n")
+        else BKP_FICAM+=("$n"); fi
     done
+}
+
+# _backup_em_uso: 0 se uma restauracao (rodando ou parada no meio) ou uma atualizacao pode estar lendo um backup antigo.
+_backup_em_uso() {
+    local reg pid
+    for reg in "$DG_BACKUPS"/.restauracao-pendente-*; do
+        if [ -e "$reg" ] || [ -L "$reg" ]; then return 0; fi
+    done
+    # O restaurar segura esta trava em modo exclusivo do comeco ao fim (com_trava_de_restauracao, no bin/dgclaw).
+    ( umask 077; mkdir -p "$R/run/dgclaw-travas" ) || return 0
+    flock -s -n "$R/run/dgclaw-travas/casas.lock" true || return 0
+    # O atualizar (e o --voltar) deixa o pid aqui enquanto roda; pid que ja morreu nao conta.
+    pid="$(cat "$DG_LIB/atualizando" 2>/dev/null || true)"
+    if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null && tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q dgclaw; then return 0; fi
+    return 1
 }
 
 # _backup_kb <nome>...: a soma, em KB, das pastas pedidas.
@@ -387,8 +400,13 @@ backup_contagem() {
     printf 'Backups guardados: %s, ocupando %s.\n' "${#BKP_TODOS[@]}" "$(_tamanho_humano "$(_backup_kb "${BKP_TODOS[@]}")")"
 }
 
-# backup_antigos: diz quais ja podem sair. Nao apaga nada. So indica algum depois de abrir e conferir, um a um, os que
-# ficam: um backup novo corrompido nao pode fazer o dono apagar o antigo que ainda presta.
+_backup_dizer_em_uso() {
+    printf 'Nao indico nenhum para apagar agora: ha uma restauracao ou uma atualizacao em andamento (ou uma restauracao parada no meio), e ela pode precisar de um deles.\n'
+    printf 'O que fazer agora: espere terminar (ou termine a restauracao: sudo prumo restaurar <pasta>) e veja a lista de novo.\n'
+}
+
+# backup_antigos: diz quais ja podem sair. Nao apaga nada. So indica algum depois de abrir e conferir, um a um, todos os
+# que ficam: um backup corrompido nao pode fazer o dono apagar o antigo que ainda presta.
 backup_antigos() {
     local n
     backup_escolher
@@ -400,14 +418,17 @@ backup_antigos() {
         printf 'Nao indico nenhum para apagar: nao ha um backup completo que fique no lugar. Faca um antes: sudo prumo backup\n'
         return 0
     fi
+    if _backup_em_uso; then _backup_dizer_em_uso; return 0; fi
     printf 'Conferindo os backups que ficam, antes de dizer quais podem sair (pode levar alguns minutos)...\n'
     for n in "${BKP_FICAM[@]}"; do
         if ! ( backup_conferir_pasta "$DG_BACKUPS/$n" ) >/dev/null 2>&1; then
             printf 'Nao indico nenhum para apagar: o backup %s, que deveria ficar, nao passou na conferencia, e um dos antigos pode ser o unico que presta.\n' "$n"
-            printf 'O que fazer agora: faca um backup novo (sudo prumo backup) e veja a lista de novo. Se o aviso continuar, peca ao Admin para olhar esse backup.\n'
+            printf 'O que fazer agora: peca ao Admin para olhar esse backup. Enquanto ele estiver assim, este aviso se repete e nenhum e indicado.\n'
             return 0
         fi
     done
+    # A conferencia pode ter levado minutos: olho de novo antes de indicar.
+    if _backup_em_uso; then _backup_dizer_em_uso; return 0; fi
     printf 'Antigos que podem sair, se o dono quiser: %s, ocupando %s. Eles nao saem sozinhos.\n' "${#BKP_PODEM[@]}" "$(_tamanho_humano "$(_backup_kb "${BKP_PODEM[@]}")")"
     for n in "${BKP_PODEM[@]}"; do printf '  %s/%s\n' "$DG_BACKUPS" "$n"; done
     printf 'Para liberar esse espaco, peca ao Admin no chat: "mostra os backups antigos". Ele so apaga com o seu ok, pasta por pasta.\n'

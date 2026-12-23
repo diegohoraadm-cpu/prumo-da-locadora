@@ -64,7 +64,7 @@ test('enviar --grupo manda o ID intacto no phone e nao mexe no envio para numero
   assert.equal(r.resposta.para, undefined);
   assert.deepEqual(JSON.parse(g.chamadas[0].init.body), { phone: G1, message: 'aviso para o grupo' });
   assert.equal(g.chamadas[0].url, 'https://api.z-api.io/instances/INST123/token/TOK456/send-text');
-  r = await executar(['enviar', '--para', '+55 11 91111-1111', '--texto', 'oi, tudo bem por ai?'], opc);
+  r = await executar(['enviar', '--para', '+55 11 91111-1111', '--texto-stdin'], { ...opc, stdin: entrada('oi, tudo bem por ai?') });
   assert.equal(r.codigoSaida, 0);
   assert.equal(r.resposta.para, '+5511911111111');
   assert.deepEqual(JSON.parse(g.chamadas[1].init.body), { phone: '5511911111111', message: 'oi, tudo bem por ai?' });
@@ -125,7 +125,7 @@ test('grupo removido durante a espera do ritmo nao sai', async () => {
   const c = casa();
   const g = fetchGravando();
   const opc = { uid: 1000, env: ENV, home: c.home, fetchImpl: g.fetchImpl, dormir: async () => { fs.writeFileSync(c.arq, JSON.stringify({ versao: 1, grupos: [] })); } };
-  let r = await executar(['enviar', '--para', '+5511911111111', '--texto', 'primeira mensagem para a Ana'], opc);
+  let r = await executar(['enviar', '--para', '+5511911111111', '--texto-stdin'], { ...opc, stdin: entrada('primeira mensagem para a Ana') });
   assert.equal(r.resposta.ok, true);
   r = await executar(['enviar', '--grupo', G1, '--texto-stdin'], { ...opc, aleatorio: () => 0, stdin: entrada('segunda mensagem, agora para o grupo') });
   assert.equal(r.resposta.codigo, 'GRUPO_NAO_LIBERADO');
@@ -463,6 +463,22 @@ test('enviar --grupo com --texto e recusado com erro de uso, antes de tocar na r
   assert.equal(g.chamadas.length, 0);
   assert.equal(fs.existsSync(path.join(c.home, '.dgclaw', 'whatsapp', 'envio')), false);
   c.limpar();
+});
+
+test('enviar --para com --texto tambem e recusado (sozinho ou junto de --texto-stdin): a mensagem nunca vai na linha de comando', async () => {
+  for (const extra of [[], ['--texto-stdin']]) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'zapi-texto-'));
+    let rede = 0;
+    const r = await executar(['enviar', '--para', '+5511911111111', '--texto', 'segredo na linha', ...extra], {
+      uid: 1000, env: ENV, home, dormir: async () => {}, stdin: entrada('x'), fetchImpl: async () => { rede += 1; throw new Error('nao devia chamar a rede'); },
+    });
+    assert.equal(r.codigoSaida, 2);
+    assert.match(r.resposta.erro, /--texto-stdin/);
+    assert.ok(!r.resposta.erro.includes('segredo na linha'), 'o erro nao repete a mensagem');
+    assert.equal(rede, 0);
+    assert.deepEqual(fs.readdirSync(home), [], 'nenhum estado criado');
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 });
 
 test('enviar --grupo com --texto junto de --texto-stdin e recusado antes de ler o stdin, o estado ou a rede', async () => {

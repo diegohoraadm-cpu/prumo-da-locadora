@@ -45,10 +45,10 @@ igual recusado, trava no primeiro erro): as tools `whatsapp_reply`/`whatsapp_sen
 `node /opt/dgclaw/app/canais/whatsapp/enviar-zapi.mjs` (skill `whatsapp-enviar`). Uma mensagem por chamada,
 cada texto escrito para a pessoa, nada fora do módulo.
 
-Para grupo na Z-API, `enviar --grupo <id> --texto-stdin < "$ARQ"` (reserve `ARQ` com
+Na Z-API, o texto vai sempre por arquivo: `enviar --para <numero> --texto-stdin < "$ARQ"`, ou `--grupo <id>` no lugar de `--para` (reserve `ARQ` com
 `mkdir -p -m 700 ~/.dgclaw/tmp && mktemp ~/.dgclaw/tmp/msg-XXXXXX.txt`, grave o texto nesse caminho com a
 ferramenta de escrever arquivo, nunca por `echo`, `cat`, `printf` ou heredoc, e apague o arquivo depois
-guardando o código de saída do envio; `--texto` é recusado para grupo), e o comando `grupos` lista os grupos
+guardando o código de saída do envio; `--texto` é recusado), e o comando `grupos` lista os grupos
 com o ID.
 
 O destino é sempre o ID. O nome vem de terceiros, pode mudar e repetir, então nunca basta: sem o ID no

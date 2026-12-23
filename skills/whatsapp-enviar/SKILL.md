@@ -30,13 +30,9 @@ em `/opt/dgclaw/app/docs/CANAL-WHATSAPP.md`.
 `whatsapp_send_file` (arquivo), como descrito na skill `canais`. As travas já estão nelas.
 
 **Pela Z-API:** as chaves `ZAPI_INSTANCE`, `ZAPI_TOKEN` e `ZAPI_CLIENT_TOKEN` ficam no cofre (peça ao dono
-com o bloco `dgcofre`; nunca peça a chave no chat). Depois:
-
-```bash
-node /opt/dgclaw/app/canais/whatsapp/enviar-zapi.mjs enviar --para "+5511999999999" --texto "Oi, Ana, ..."
-```
-
-Para texto com aspas ou várias linhas, mande pela entrada: `printf %s "$TEXTO" | node ... enviar --para "+55..." --texto-stdin`.
+com o bloco `dgcofre`; nunca peça a chave no chat). O texto da mensagem vai sempre por arquivo, nunca no comando: na linha
+de comando ele ficaria visível na lista de processos e no registro do comando. Siga os passos de "Mandar o texto por arquivo",
+abaixo, com `enviar --para "+5511999999999" --texto-stdin < "$ARQ"`.
 
 **Para um grupo (Z-API):** o ID do grupo tem dígitos seguidos de `-group`. Para ver os IDs, rode
 `node /opt/dgclaw/app/canais/whatsapp/enviar-zapi.mjs grupos`: a resposta traz `{"ok":true,"grupos":[{"id","nome","liberado"}]}`.
@@ -50,13 +46,13 @@ confirmado e use sempre esse vínculo (nunca o nome remoto atual). Se o nome rem
 Se houver homônimo, ou a listagem vier truncada ou com grupos omitidos, pergunte ao dono qual ID usar. Só depois o envio
 confere se o ID está liberado.
 
-Reserve um arquivo exclusivo para este envio (outra sessão do mesmo agente pode estar preparando outra mensagem na mesma pasta, e um nome fixo faria uma ler o texto da outra). Primeiro crie a pasta e reserve o arquivo, com um comando que não leva o texto, e anote o caminho que ele devolve:
+**Mandar o texto por arquivo (pessoa ou grupo).** Reserve um arquivo exclusivo para este envio (outra sessão do mesmo agente pode estar preparando outra mensagem na mesma pasta, e um nome fixo faria uma ler o texto da outra). Primeiro crie a pasta e reserve o arquivo, com um comando que não leva o texto, e anote o caminho que ele devolve:
 
 ```bash
 mkdir -p -m 700 ~/.dgclaw/tmp && mktemp ~/.dgclaw/tmp/msg-XXXXXX.txt
 ```
 
-Depois grave o texto nesse caminho com a ferramenta de escrever arquivo (Write no Claude Code, edição de arquivo ou `apply_patch` no Codex), nunca por comando de shell (nada de `echo`, `cat`, `printf` nem heredoc com o texto). Por fim envie lendo esse mesmo caminho e apague-o. Se o envio falhou, o código devolvido é o do envio (a limpeza não pode esconder a falha). Se o envio deu certo e o `rm` falhou, o bloco avisa que a mensagem já saiu (não reenvie) e qual arquivo ficou para apagar, e sai com código diferente de 0:
+Depois grave o texto nesse caminho com a ferramenta de escrever arquivo (Write no Claude Code, edição de arquivo ou `apply_patch` no Codex), nunca por comando de shell (nada de `echo`, `cat`, `printf` nem heredoc com o texto). Por fim envie lendo esse mesmo caminho e apague-o. Se o envio falhou, o código devolvido é o do envio (a limpeza não pode esconder a falha). Se o envio deu certo e o `rm` falhou, o bloco avisa que a mensagem já saiu (não reenvie) e qual arquivo ficou para apagar, e sai com código diferente de 0. O exemplo é de grupo; para uma pessoa, troque `--grupo "<id>"` por `--para "<número>"`:
 
 ```bash
 ARQ="<caminho devolvido pelo mktemp>"
@@ -67,7 +63,7 @@ elif [ "$rm_rc" -ne 0 ]; then echo "A mensagem JA SAIU (nao reenviar). Nao conse
 fi
 ```
 
-O texto vai por arquivo, fora do comando, e para grupo a CLI recusa `--texto` (código 2). `--grupo` não se repete na mesma chamada.
+O texto vai por arquivo, fora do comando: a CLI recusa `--texto` para pessoa e para grupo (código 2). `--grupo` não se repete na mesma chamada.
 
 `--grupo` e `--para` não se misturam na mesma chamada. Um grupo conta como um envio, com as mesmas travas de ritmo,
 teto e texto repetido (o mesmo texto para um grupo e para uma pessoa em 24 horas também é recusado). Aviso agendado

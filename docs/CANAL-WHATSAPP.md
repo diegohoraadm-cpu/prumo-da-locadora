@@ -356,11 +356,12 @@ com o cabeçalho `Client-Token`. As três chaves ficam no cofre do agente: `ZAPI
 delas por `***`). Resposta sem id de mensagem conta como falha: não dá para saber se saiu.
 
 ```
-node /opt/dgclaw/app/canais/whatsapp/enviar-zapi.mjs enviar --para +5511999999999 --texto "..."
+node /opt/dgclaw/app/canais/whatsapp/enviar-zapi.mjs enviar --para +5511999999999 --texto-stdin < "$ARQ"
 node /opt/dgclaw/app/canais/whatsapp/enviar-zapi.mjs status
 ```
 
-Para texto com aspas ou várias linhas, use `--texto-stdin` e passe o texto pela entrada. A saída é sempre uma
+O texto vai sempre por arquivo, com `--texto-stdin`; `--texto` é recusado. Como reservar, usar e apagar o `ARQ` está em
+"Grupo pela Z-API", abaixo, e vale igual para uma pessoa. A saída é sempre uma
 linha JSON. Código de saída 0 enviou, 1 recusou ou falhou, 2 uso errado.
 
 ### Grupo pela Z-API
@@ -380,7 +381,7 @@ elif [ "$rm_rc" -ne 0 ]; then echo "A mensagem JA SAIU (nao reenviar). Nao conse
 fi
 ```
 
-Antes, o agente reserva um arquivo exclusivo para o envio, com `mkdir -p -m 700 ~/.dgclaw/tmp && mktemp ~/.dgclaw/tmp/msg-XXXXXX.txt` (comando sem o texto; ele anota o caminho devolvido e o usa como `ARQ`). Depois grava o texto nesse caminho com a ferramenta de escrever arquivo (nunca por comando de shell, como `echo`, `cat`, `printf` ou heredoc). Um nome fixo faria duas sessões do mesmo agente trocarem o texto uma da outra. Depois do envio o arquivo é apagado, e o código de saída da CLI é guardado antes da limpeza. Se o envio falhou, é ele que volta. Se o envio deu certo e o `rm` falhou, o bloco avisa que a mensagem já saiu (não reenviar), diz qual arquivo ficou para apagar e sai com código diferente de 0. Para grupo a CLI exige `--texto-stdin` e recusa `--texto`, mesmo junto com `--texto-stdin` (código 2, antes de ler a entrada, o estado ou a rede), porque o texto na linha de comando ficaria visível aos outros usuários da VPS pelo `ps`.
+Antes, o agente reserva um arquivo exclusivo para o envio, com `mkdir -p -m 700 ~/.dgclaw/tmp && mktemp ~/.dgclaw/tmp/msg-XXXXXX.txt` (comando sem o texto; ele anota o caminho devolvido e o usa como `ARQ`). Depois grava o texto nesse caminho com a ferramenta de escrever arquivo (nunca por comando de shell, como `echo`, `cat`, `printf` ou heredoc). Um nome fixo faria duas sessões do mesmo agente trocarem o texto uma da outra. Depois do envio o arquivo é apagado, e o código de saída da CLI é guardado antes da limpeza. Se o envio falhou, é ele que volta. Se o envio deu certo e o `rm` falhou, o bloco avisa que a mensagem já saiu (não reenviar), diz qual arquivo ficou para apagar e sai com código diferente de 0. Para pessoa e para grupo a CLI exige `--texto-stdin` e recusa `--texto`, mesmo junto com `--texto-stdin` (código 2, antes de ler a entrada, o estado ou a rede), porque o texto na linha de comando ficaria visível aos outros usuários da VPS pelo `ps`.
 
 `grupos` chama `GET /instances/{instância}/token/{token}/groups`, página por página (50 por página, até 20 páginas;
 passando disso a resposta traz o campo `aviso`) e imprime `{"ok":true,"grupos":[{"id","nome","liberado"}]}`. A paginação

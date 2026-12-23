@@ -5,9 +5,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { criarEnvioSeguro, lerConfig, PADRAO } from '../lib/envio-seguro.mjs';
 import { criarAdaptadorZapi } from '../lib/adaptador-zapi.mjs';
 import { executar } from '../enviar-zapi.mjs';
+
+const entrada = (txt) => Readable.from([Buffer.from(txt)]);
 
 const A = '+5511911111111';
 const B = '+5511922222222';
@@ -240,29 +243,29 @@ test('script do agente: enviar passa pelas travas, 2o erro e PARADO, status most
     ? { ok: false, status: 500, json: async () => ({ error: 'caiu' }) }
     : { ok: true, status: 200, json: async () => ({ messageId: 'M' + Math.random() }) });
   const opc = { env, home, fetchImpl, dormir: async () => {} };
-  let r = await executar(['enviar', '--para', '+5511911111111', '--texto', 'oi, tudo bem por ai?'], opc);
+  let r = await executar(['enviar', '--para', '+5511911111111', '--texto-stdin'], { ...opc, stdin: entrada('oi, tudo bem por ai?') });
   assert.equal(r.codigoSaida, 0);
   assert.equal(r.resposta.ok, true);
   assert.equal(r.resposta.para, '+5511911111111');
   falhar = true;
-  r = await executar(['enviar', '--para', '+5511911111111', '--texto', 'outra mensagem diferente'], opc);
+  r = await executar(['enviar', '--para', '+5511911111111', '--texto-stdin'], { ...opc, stdin: entrada('outra mensagem diferente') });
   assert.equal(r.resposta.codigo, 'FALHA_ENVIO');
   falhar = false;
-  r = await executar(['enviar', '--para', '+5511911111111', '--texto', 'mais uma mensagem diferente'], opc);
+  r = await executar(['enviar', '--para', '+5511911111111', '--texto-stdin'], { ...opc, stdin: entrada('mais uma mensagem diferente') });
   assert.equal(r.resposta.codigo, 'PARADO');
   assert.equal(r.codigoSaida, 1);
   r = await executar(['status'], opc);
   assert.equal(r.resposta.parado, true);
-  r = await executar(['enviar', '--para', 'abc', '--texto', 'x'], opc);
+  r = await executar(['enviar', '--para', 'abc', '--texto-stdin'], { ...opc, stdin: entrada('x') });
   assert.equal(r.codigoSaida, 2);
-  r = await executar(['enviar', '--para', '+5511911111111', '--texto', 'x'], { ...opc, env: {} });
+  r = await executar(['enviar', '--para', '+5511911111111', '--texto-stdin'], { stdin: entrada('x'), ...opc, env: {} });
   assert.equal(r.resposta.codigo, 'PARADO'); // a trava vem antes de qualquer outra coisa
   fs.rmSync(home, { recursive: true, force: true });
 });
 
 test('script do agente: sem as chaves diz quais faltam, sem enviar', async () => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'zapi-')));
-  const r = await executar(['enviar', '--para', '+5511911111111', '--texto', 'oi'], { env: {}, home });
+  const r = await executar(['enviar', '--para', '+5511911111111', '--texto-stdin'], { stdin: entrada('oi'), env: {}, home });
   assert.equal(r.resposta.codigo, 'SEM_CHAVE');
   assert.match(r.resposta.erro, /ZAPI_INSTANCE/);
   fs.rmSync(home, { recursive: true, force: true });
@@ -441,10 +444,10 @@ test('ponte e Z-API dividem o mesmo estado: texto repetido e trava valem entre e
   assert.equal((await ponte.enviar({ para: A, texto, executar: async () => ({}) })).ok, true);
   const env = { ZAPI_INSTANCE: 'I', ZAPI_TOKEN: 'T', ZAPI_CLIENT_TOKEN: 'C' };
   const fetchImpl = async () => ({ ok: true, status: 200, json: async () => ({ messageId: 'M' }) });
-  let r = await executar(['enviar', '--para', B, '--texto', texto], { env, home, fetchImpl, dormir: async () => {} });
+  let r = await executar(['enviar', '--para', B, '--texto-stdin'], { stdin: entrada(texto), env, home, fetchImpl, dormir: async () => {} });
   assert.equal(r.resposta.codigo, 'TEXTO_REPETIDO');
   ponte.travar('teste');
-  r = await executar(['enviar', '--para', B, '--texto', 'outro texto bem diferente do anterior'], { env, home, fetchImpl, dormir: async () => {} });
+  r = await executar(['enviar', '--para', B, '--texto-stdin'], { stdin: entrada('outro texto bem diferente do anterior'), env, home, fetchImpl, dormir: async () => {} });
   assert.equal(r.resposta.codigo, 'PARADO');
   fs.rmSync(home, { recursive: true, force: true });
 });

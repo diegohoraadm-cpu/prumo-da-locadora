@@ -83,8 +83,10 @@ diagnóstico de leitura que já existe, trazer a proposta como `[PEDIDO]` e não
     não conta como enviado, e o Web tenta de novo sozinho a cada 10 minutos, até 6 tentativas, enquanto o incidente
     estiver aberto. Não use o botão manual nesse intervalo, para o Admin não receber o mesmo pedido duas vezes;
     use-o quando o log disser que parou de tentar.
-  - **A entrega ficou incerta** (o runner não respondeu ou a conexão caiu no meio): conta como enviado e nunca é
-    repetido sozinho. Se o Admin não recebeu, use o botão manual.
+  - **A entrega ficou incerta** (o runner não respondeu, a conexão caiu no meio, ou o próprio Web caiu entre gravar a
+    reserva e receber a resposta): conta como enviado e nunca é repetido sozinho. É de propósito: o Admin tem acesso
+    total ao servidor, e receber o mesmo pedido duas vezes é pior do que o dono ter de pedir à mão. O incidente continua
+    na faixa do painel até a integração voltar; se o Admin não recebeu, use o botão manual.
 
 **Risco aceito.** O Admin tem acesso total ao servidor, e uma frase não o restringe de verdade. Como o
 agente consegue escrever eventos falsos, com o automático ligado ele consegue fazer o Admin olhar

@@ -155,6 +155,24 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
     log('erro', `Integrações: o pedido automático ao Admin está suspenso porque ${arqIncidentes} está ilegível (a lista de incidentes e de silenciadas pode ter se perdido). Confira o arquivo (a cópia está em ${copia}) e ligue ou desligue "Chamar o Admin sozinho" na tela Segurança para retomar.`);
   }
 
+  /**
+   * A reserva do pedido vai em dois arquivos (incidentes.json e depois automatico.json), e o runner só é chamado depois
+   * dos dois. Reserva que está só no primeiro é de uma queda entre as gravações: o pedido nunca saiu, então volta para a fila.
+   * `envios` guarda 7 dias; pedido mais velho que isso não tem par por limpeza normal e fica como enviado.
+   */
+  function reconciliaReservas() {
+    const agoraMs = relogio();
+    for (const inc of incidentes) {
+      const em = Date.parse(inc.pedidoAutomaticoEm);
+      if (!Number.isFinite(em) || agoraMs - em >= SETE_DIAS_MS - DIA_MS) continue;
+      if (automatico.envios.some((e) => e.em === inc.pedidoAutomaticoEm && e.agente === inc.agente && e.integracao === inc.integracao)) continue;
+      inc.pedidoAutomaticoEm = null;
+      inc.semEnvio = Math.max(1, inc.semEnvio);
+      inc.semEnvioEm = null;
+      log('aviso', `Integrações: a reserva do pedido automático para ${inc.agente}/${inc.integracao} (incidente ${inc.id}) ficou pela metade no disco; o pedido não tinha saído e volta para a fila.`);
+    }
+  }
+
   function carregar() {
     const a = lerJsonOuVazio(arqAutomatico);
     if (a && typeof a === 'object') {
@@ -173,6 +191,7 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
       incidentes = i.incidentes.filter((x) => x && typeof x.id === 'string' && typeof x.agente === 'string' && RX_SLUG.test(x.agente) && typeof x.integracao === 'string' && RX_ID.test(x.integracao))
         .map((x) => ({ id: x.id, agente: x.agente, integracao: x.integracao, categoria: categoriaDe(x.categoria), abertoEm: String(x.abertoEm), adiadoAte: x.adiadoAte || null, pedidoAutomaticoEm: x.pedidoAutomaticoEm || null, semEnvio: Number.isInteger(x.semEnvio) && x.semEnvio > 0 ? x.semEnvio : 0, semEnvioEm: typeof x.semEnvioEm === 'string' ? x.semEnvioEm : null, instancia: typeof x.instancia === 'string' ? x.instancia : null }));
       silenciadas = Array.isArray(i.silenciadas) ? i.silenciadas.filter((s) => s && typeof s.agente === 'string' && RX_SLUG.test(s.agente) && typeof s.integracao === 'string' && RX_ID.test(s.integracao)).map((s) => ({ agente: s.agente, integracao: s.integracao, instancia: typeof s.instancia === 'string' ? s.instancia : null })) : [];
+      if (a && typeof a === 'object' && Array.isArray(a.envios)) reconciliaReservas();   // sem a lista de envios legível, não dá para afirmar que não saiu
     } else if (i !== null) {
       log('erro', `Integrações: ${arqIncidentes} não tem o formato esperado; começo vazio.`);
       protegeIncidentesRuim({ bruto: JSON.stringify(i) });
@@ -246,6 +265,9 @@ function criarIntegracoesVigia({ dataDir, registro, runner, log, agora, leitura,
     };
     if (!tentaGravar(() => { gravaIncidentes(); gravaAutomatico(); }, 'a reserva do pedido automático')) {
       desfazReserva();
+      inc.semEnvio = (inc.semEnvio || 0) + 1;
+      inc.semEnvioEm = em;
+      tentaGravar(gravaIncidentes, 'os incidentes');   // o incidentes.json pode ter sido gravado com a reserva antes de o automatico.json falhar
       log('erro', `Integrações: o pedido automático ao Admin para ${rotulo} (incidente ${inc.id}) não foi enviado porque não consegui gravar a reserva no disco. Peça pelo botão "Pedir ao Admin para verificar".`);
       return null;
     }

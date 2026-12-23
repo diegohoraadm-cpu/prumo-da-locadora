@@ -283,6 +283,55 @@ test('automático: pedido que nem chegou ao runner é tentado de novo, uma vez a
   } finally { t3.limpa(); }
 });
 
+test('automático: queda entre as duas gravações da reserva não perde o pedido, e o que saiu não sai de novo', async () => {
+  const M = 60 * 1000;
+  const t = montar({ dados: { luna: { itens: [item()] } } });
+  const arq = (n) => path.join(t.dataDir, 'integracoes', n);
+  const le = (n) => JSON.parse(fs.readFileSync(arq(n), 'utf8'));
+  try {
+    await ligado(t).reavaliar(T0);
+    assert.equal(t.runner.chamadas.length, 1);
+    await t.criar().reavaliar(T0 + M);
+    assert.equal(t.runner.chamadas.length, 1, 'reserva completa: reiniciar não reenvia');
+    // só o incidentes.json chegou ao disco
+    const completo = le('automatico.json');
+    fs.writeFileSync(arq('automatico.json'), JSON.stringify({ ...completo, envios: [] }));
+    await t.criar().reavaliar(T0 + M);
+    assert.equal(t.runner.chamadas.length, 2, 'reserva pela metade: o pedido sai');
+    assert.equal(le('automatico.json').envios.length, 1);
+    await t.criar().reavaliar(T0 + 60 * M);
+    assert.equal(t.runner.chamadas.length, 2);
+    // automatico.json ilegível: não dá para afirmar que não saiu
+    fs.writeFileSync(arq('automatico.json'), '{quebrado');
+    t.criar();
+    assert.ok(le('incidentes.json').incidentes[0].pedidoAutomaticoEm);
+    // pedido antigo cujo envio já foi limpo da lista continua como enviado
+    const inc = le('incidentes.json');
+    inc.incidentes[0].pedidoAutomaticoEm = iso(T0 - 8 * D);
+    fs.writeFileSync(arq('incidentes.json'), JSON.stringify(inc));
+    fs.writeFileSync(arq('automatico.json'), JSON.stringify({ ...completo, envios: [] }));
+    await t.criar().reavaliar(T0 + 60 * M);
+    assert.equal(t.runner.chamadas.length, 2, 'não reenvia o antigo');
+  } finally { t.limpa(); }
+});
+
+test('automático: automatico.json que não grava desfaz a reserva também no disco e tenta de novo depois', async () => {
+  const M = 60 * 1000;
+  const t = montar({ dados: { luna: { itens: [item()] } } });
+  const arq = path.join(t.dataDir, 'integracoes', 'automatico.json');
+  try {
+    const v = ligado(t);
+    const guardado = fs.readFileSync(arq, 'utf8');
+    fs.rmSync(arq); fs.mkdirSync(path.join(arq, 'x'), { recursive: true });   // pasta não vazia no lugar do arquivo: a troca falha
+    await v.reavaliar(T0);
+    assert.equal(t.runner.chamadas.length, 0);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(t.dataDir, 'integracoes', 'incidentes.json'), 'utf8')).incidentes[0].pedidoAutomaticoEm, null);
+    fs.rmSync(arq, { recursive: true }); fs.writeFileSync(arq, guardado);
+    await v.reavaliar(T0 + 11 * M);
+    assert.equal(t.runner.chamadas.length, 1, 'o disco voltou: o pedido sai');
+  } finally { t.limpa(); }
+});
+
 test('automático: o runner lançar exceção ou não responder deixa o envio contado (incerto) e não reenvia', async () => {
   for (const input of [async () => { throw new Error('conexão caiu'); }, async () => undefined]) {
     const t = montar({ dados: { luna: { itens: [item()] } }, runner: { chamadas: [], input } });

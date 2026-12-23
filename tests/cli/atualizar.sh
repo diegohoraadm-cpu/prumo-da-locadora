@@ -236,6 +236,7 @@ afirma "agendou o reinicio do Admin desacoplado (20 s) com o roteiro que avisa o
 nega "o token do Admin nao aparece na linha de comando do agendamento" grep -q "$(cat "$ETC/runner/admin.token")" "$STUB_LOG"
 RESUMO="$(find "$RAIZ/var/log/dgclaw" -name '*.resumo.txt' | head -n 1)"
 afirma "o resumo foi gravado em arquivo antes do reinicio" test -s "$RESUMO"
+afirma "o resumo diz quantos backups existem e quanto ocupam" grep -qE '^  Backups guardados: [0-9]+, ocupando [0-9]' "$RESUMO"
 afirma "o resumo traz versao antiga -> nova, backup e como voltar" bash -c "grep -q 'Atualizacao concluida' '$RESUMO' && grep -q -- '-> ' '$RESUMO' && grep -q 'Backup:' '$RESUMO' && grep -q -- '--voltar' '$RESUMO' && grep -q 'ana, beto' '$RESUMO'"
 afirma "o resumo mostra o commit de antes certo (${COMMIT_V1:0:10})" grep -q "(${COMMIT_V1:0:10}) ->" "$RESUMO"
 nega "nao reiniciou o Admin direto (ele pode ser quem roda o comando)" grep -q '^systemctl restart dgclaw-admin' "$STUB_LOG"

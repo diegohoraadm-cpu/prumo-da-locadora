@@ -388,6 +388,10 @@ atualizar_montar_resumo() {
     printf '  Versao:  %s (%s) -> %s (%s)\n' "$va" "${ATU_COMMIT_ANTIGO:0:10}" "$vn" "${cn:0:10}"
     printf '  Backup:  %s\n' "$ATU_BACKUP"
     printf '  Para voltar atras: sudo prumo atualizar --voltar %s\n' "$ATU_BACKUP"
+    if [ "$ENSAIO" != 1 ]; then
+        backup_contagem | sed 's/^/  /'
+        printf '  Para ver quais backups antigos ja podem sair: sudo prumo backup listar\n'
+    fi
     printf '  Agentes que ficaram bem: %s\n' "${oks:-nenhum}"
     personalizacoes_linha_resumo
     for slug in $ATU_TELA_SEM_SENHA; do printf '  Tela sem senha: %s\n' "$(tela_texto_sem_senha "$slug")"; done
@@ -781,7 +785,7 @@ atualizar_checar_disco() {
     minimo=$((kb + reserva_mb * 1024))
     if [ "$livre" -lt "$minimo" ]; then
         falha "o disco tem $(_tamanho_humano "$livre") livres e eu preciso de uns $(_tamanho_humano "$minimo") (backup de $(_tamanho_humano "$kb") mais $reserva_mb MB para a imagem nova). Nada foi mudado." \
-              "libere espaco (veja o que pesa: du -sh /var/lib/containers /var/lib/dgclaw /var/backups/dgclaw; imagens velhas: podman image prune) ou apague backups antigos de /var/backups/dgclaw que voce ja nao quer, e rode de novo."
+              "libere espaco (veja o que pesa: du -sh /var/lib/containers /var/lib/dgclaw /var/backups/dgclaw; imagens velhas e caches: sudo prumo sentinela faxinar --executar) ou apague, com o ok do dono, os backups antigos que 'sudo prumo backup listar' diz que podem sair, e rode de novo."
     fi
     ok "espaco em disco suficiente ($(_tamanho_humano "$livre") livres)"
 }

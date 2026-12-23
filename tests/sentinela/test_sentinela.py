@@ -10,6 +10,7 @@ Uso: python3 -I tests/sentinela/test_sentinela.py [parte-do-nome-do-caso]
 import importlib.util
 import json
 import os
+import re
 import socketserver
 import stat
 import subprocess
@@ -390,7 +391,7 @@ def caso_4_faxina_a_prova_de_link_simbolico():
         itens = [i["id"] for i in json.loads(r.stdout)["itens"]]
     except (ValueError, KeyError):
         itens = []
-    confere(itens == ["journal", "imagens-soltas", "cache-agentes"], "roda os 3 itens do catálogo na ordem")
+    confere(itens == ["journal", "imagens-soltas", "imagens-antigas", "cache-agentes"], "roda os 4 itens do catálogo na ordem")
     cm = c.comandos()
     confere("journalctl --vacuum-size=500M" in cm and "podman image prune -f" in cm and not any("apt-get" in x for x in cm), "journal e imagens soltas pelos comandos fixos, sem apt")
     confere(not any("prune" in x and ("-a" in x.split() or "container" in x or "volume" in x or "network" in x) for x in cm), "nunca prune -a, de container, volume ou rede")
@@ -1675,6 +1676,70 @@ def caso_112e_a_faxina_so_limpa_o_que_e_do_dg_claw():
     confere(all(os.path.exists(a) for a in arquivos), "os arquivos velhos de /tmp, /var/tmp e /var/log ficaram")
     confere(not os.path.exists(cache), "controle: o cache velho do agente foi limpo")
     c.limpar()
+
+
+def caso_111_imagens_de_versoes_antigas():
+    print("1.1.1-A. faxina: imagens de versões antigas saem; a instalada, a anterior, as em uso e as de outro nome ficam")
+    c = Cenario()
+    ag, lo = "localhost/dgclaw-agente:", "localhost/dgclaw-login:"
+
+    def ident(n):
+        return f"{n:064x}"
+
+    def img(n, *nomes, mb=100):
+        return {"Id": ident(n), "Names": list(nomes) or None, "Size": mb * 1024 * 1024}
+    imagens = [img(1, ag + "latest", ag + "1.1.1"), img(2, ag + "1.1.0"), img(3, ag + "1.0.7", mb=300), img(4, ag + "1.0.10", mb=200), img(5, ag + "1.0.6"),
+               img(6, ag + "1.0.5-navegador", ag + "1.0.5"), img(7, "docker.io/library/caddy:1.0.0"), img(8, "localhost/dgclaw-agente-meu:1.0.0"), img(9),
+               img(11, lo + "instalada", lo + "1.1.1"), img(12, lo + "1.1.0"), img(13, lo + "1.0.7"), img(14, ag + "2.0.0 --force")]
+
+    def rmis():
+        return [x for x in c.comandos() if x.startswith("podman rmi")]
+
+    def faxina(podman, *args):
+        antes = len(rmis())
+        c.falso({"podman": podman})
+        r = c.rodar("faxinar", "--json", *args)
+        item = next((i for i in json.loads(r.stdout)["itens"] if i["id"] == "imagens-antigas"), {}) if r.returncode == 0 else {}
+        return item, rmis()[antes:]
+    env = "DGCLAW_DOMINIO=x.exemplo.org\nDGCLAW_VERSAO={}\n"
+    c.escreve("etc/dgclaw/dgclaw.env", env.format("1.1.1"))
+    base = {"images": imagens, "ps_imagens": [ident(1), ident(5)]}
+    item, saiu = faxina(base)
+    confere(saiu == [] and item.get("estimativa_mb") == 500, f"simular não tira nada e estima só as que sairiam ({item})")
+    item, saiu = faxina(base, "--executar")
+    confere(saiu == [f"podman rmi {lo}1.0.7", f"podman rmi {ag}1.0.7", f"podman rmi {ag}1.0.10"], f"saem só as antigas sem uso, sem --force e com a do login primeiro ({saiu})")
+    confere(item.get("ok") is True, "o item termina bem")
+    c.escreve("etc/dgclaw/dgclaw.env", env.format("1.0.7"))
+    _, saiu = faxina({"images": imagens[1:4], "ps_imagens": []}, "--executar")
+    confere(saiu == [f"podman rmi {ag}1.0.10"], f"depois de voltar de versão, ficam a instalada e a mais nova das outras ({saiu})")
+    c.escreve("etc/dgclaw/dgclaw.env", env.format("1.1.1"))
+    for nome, pod in (("a lista de imagens falhou", {**base, "images_rc": 125}), ("a lista de containers falhou", {**base, "ps_rc": 125}),
+                      ("a lista de imagens não é JSON", {**base, "images_texto": "erro"}), ("a lista de containers veio estranha", {**base, "ps_imagens": ["abc"]}),
+                      ("id de imagem estranho", {**base, "images": imagens + [{"Id": "x", "Names": [ag + "1.0.1"]}]})):
+        item, saiu = faxina(pod, "--executar")
+        confere(saiu == [] and item.get("ok") is False, f"{nome}: não tira nenhuma")
+    for conteudo in ("DGCLAW_DOMINIO=x\n", env.format("v1"), env.format("")):
+        c.escreve("etc/dgclaw/dgclaw.env", conteudo)
+        _, saiu = faxina(base, "--executar")
+        confere(saiu == [], f"sem versão instalada legível, não tira nenhuma ({conteudo.splitlines()[-1]})")
+    c.escreve("etc/dgclaw/dgclaw.env", env.format("1.1.1"))
+    item, saiu = faxina({**base, "rmi_rc": {ag + "1.0.7": 2}}, "--executar")
+    confere(len(saiu) == 3 and item.get("ok") is False, "o podman recusou uma (em uso): as outras seguem e o item não diz que deu certo")
+    c.limpar()
+
+
+def caso_111_alerta_mede_os_backups():
+    print("1.1.1-B. as maiores pastas incluem /var/backups, e o aviso diz o que é")
+    tg = Gravador()
+    c = Cenario(tg=tg)
+    os.makedirs(c.raiz + "/var/backups/dgclaw")
+    c.falso({"disco": [disco(88)], "ram": ram(10), "pastas": {c.raiz + "/var/backups": 9 * 1024 ** 3}})
+    c.rodar()
+    textos = "\n".join(c.textos_tg())
+    confere(re.search(r"/var/backups: 9(,0)? GB \(os backups do Prumo da Locadora\)", textos) is not None, f"o aviso mostra a pasta dos backups ({textos[:300]})")
+    confere(any(" du " in f" {x} " and x.endswith("/var/backups") for x in c.comandos()), "a medição passa por /var/backups")
+    c.limpar()
+    tg.parar()
 
 
 def caso_112e_b_cadastro_sem_tipo_segue_a_regra_do_painel():

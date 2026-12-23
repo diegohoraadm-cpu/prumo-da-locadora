@@ -72,6 +72,80 @@ afirma "mostra motivo, versao e se tem as casas" bash -c "grep '$(basename "$B1"
 nega "backup com opcao desconhecida e recusado" dgclaw backup --nada
 igual "nenhum backup foi apagado" "2" "$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d | wc -l)"
 
+echo "backup listar: quais antigos podem sair"
+afirma "com dois backups que ainda servem, nenhum e oferecido" grep -q 'Nenhum precisa sair' "$TMP/o4.txt"
+afirma "diz quantos existem" grep -q '^Backups guardados: 2, ocupando ' "$TMP/o4.txt"
+FALSOS="$TMP/backups-falsos"; GUARDADOS="$TMP/backups-guardados"
+mv "$BACKUPS" "$GUARDADOS"; mkdir -p "$BACKUPS"
+# falso <pasta> <motivo> <casas>: copia de um backup de verdade (com ou sem as casas), com outro motivo.
+falso() {
+    local de; de="$GUARDADOS/$(basename "$B1")"; [ "$3" = sim ] || de="$GUARDADOS/$(basename "$B2")"
+    cp -a "$de" "$BACKUPS/$1"; sed -i "s/^motivo=.*/motivo=$2/" "$BACKUPS/$1/MANIFESTO.txt"
+}
+falso 20260101-010101 atualizar sim
+falso 20260102-010101-manual manual sim
+falso 20260103-010101-antes-de-restaurar antes-de-restaurar sim
+falso 20260104-010101-antes-de-voltar antes-de-voltar sim
+falso 20260105-010101 atualizar nao
+falso 20260106-010101-manual manual sim
+falso 20260107-010101-manual manual nao
+falso 20260108-010101-manual manual nao
+falso 20260102-020202 motivo-desconhecido sim
+mkdir -p "$BACKUPS/20260103-020202" "$BACKUPS/$(date +%Y%m%d-%H%M%S)" "$BACKUPS/minha-pasta" "$FALSOS"
+ln -s "$FALSOS" "$BACKUPS/20250101-010101"
+dgclaw backup listar >"$TMP/o4b.txt" 2>&1; rc=$?
+igual "listar sai com 0" "0" "$rc"
+oferecidos="$(sed -n "s|^  $BACKUPS/||p" "$TMP/o4b.txt" | tr '\n' ' ')"
+igual "oferece so os que nao servem mais para voltar atras" "20260101-010101 20260102-010101-manual 20260103-020202 20260107-010101-manual " "$oferecidos"
+afirma "diz que nada sai sozinho e pede o ok do dono" bash -c "grep -q 'Eles nao saem sozinhos' '$TMP/o4b.txt' && grep -q 'com o seu ok' '$TMP/o4b.txt'"
+igual "listar nao apagou nada" "12" "$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d | wc -l)"
+for ruim in 20260105-010101 20260106-010101-manual 20260108-010101-manual 20260103-010101-antes-de-restaurar 20260104-010101-antes-de-voltar 20260102-020202; do
+    cp -a "$BACKUPS/$ruim/dados.tar.gz" "$TMP/dados-bom.tar.gz"
+    printf 'lixo' >"$BACKUPS/$ruim/dados.tar.gz"
+    dgclaw backup listar >"$TMP/o4d.txt" 2>&1; rc=$?
+    afirma "com $ruim corrompido, nenhum e oferecido e ele diz qual" bash -c "[ $rc = 0 ] && grep -q 'o backup $ruim, que deveria ficar, nao passou na conferencia' '$TMP/o4d.txt' && ! grep -q 'podem sair, se o dono quiser' '$TMP/o4d.txt'"
+    cp -a "$TMP/dados-bom.tar.gz" "$BACKUPS/$ruim/dados.tar.gz"
+done
+# em_uso <descricao>: a lista sai com 0, explica e nao indica nenhum.
+em_uso() {
+    dgclaw backup listar >"$TMP/o4c.txt" 2>&1; rc=$?
+    afirma "$1: nenhum e oferecido, com o motivo" bash -c "[ $rc = 0 ] && grep -q 'ha uma restauracao ou uma atualizacao em andamento' '$TMP/o4c.txt' && ! grep -q 'podem sair, se o dono quiser' '$TMP/o4c.txt'"
+}
+: >"$BACKUPS/.restauracao-pendente-x"
+em_uso "restauracao parada no meio"
+rm "$BACKUPS/.restauracao-pendente-x"
+TRAVA_BKP="$RAIZ/run/dgclaw-travas/backups.lock"
+exec 7>"$TRAVA_BKP"
+flock -s 7
+em_uso "atualizacao ou restauracao com a trava dos backups"
+nega "e a trava de quem apaga e recusada" flock -x -n "$TRAVA_BKP" true
+exec 7>&-
+# A outra ponta: com um backup sendo apagado, atualizar, voltar e restaurar esperam e desistem sem mudar nada.
+cat >"$TMP/bin-flock" <<'EOF'
+#!/usr/bin/env bash
+a=(); for x in "$@"; do [ "$x" = 60 ] && x=1; a+=("$x"); done
+exec "$FLOCK_REAL" "${a[@]}"
+EOF
+mkdir -p "$TMP/caminho"; mv "$TMP/bin-flock" "$TMP/caminho/flock"; chmod +x "$TMP/caminho/flock"
+FLOCK_REAL="$(command -v flock)"; export FLOCK_REAL
+exec 7>"$TRAVA_BKP"
+flock -x 7
+for cmd in "atualizar --simular" "atualizar --voltar $BACKUPS/20260105-010101" "restaurar $BACKUPS/20260105-010101 --simular"; do
+    # shellcheck disable=SC2086 # as palavras do comando
+    PATH="$TMP/caminho:$PATH" dgclaw $cmd >"$TMP/o4f.txt" 2>&1 7>&-; rc=$?
+    afirma "$(cut -d' ' -f1,2 <<<"$cmd"): espera quem apaga e desiste sem mudar nada" bash -c "[ $rc = 1 ] && grep -q 'um backup antigo esta sendo apagado agora' '$TMP/o4f.txt'"
+done
+exec 7>&-
+( exec -a dgclaw-de-mentira sleep 60 ) & falso_pid=$!
+printf '%s\n' "$falso_pid" >"$LIB/atualizando"
+sleep 0.3
+em_uso "atualizacao rodando"
+kill "$falso_pid"; wait "$falso_pid" 2>/dev/null
+dgclaw backup listar >"$TMP/o4e.txt" 2>&1
+afirma "pid de atualizacao que ja morreu nao conta" grep -q 'podem sair, se o dono quiser' "$TMP/o4e.txt"
+rm "$LIB/atualizando"
+mv "$BACKUPS" "$TMP/backups-de-mentira"; mv "$GUARDADOS" "$BACKUPS"
+
 echo "restaurar: backup de outra versao"
 sed -i 's/^DGCLAW_VERSAO=.*/DGCLAW_VERSAO=1.1.0/' "$ETC/dgclaw.env"
 printf 'GROQ_API_KEY=gsk_mudou\nLINHA_NOVA=1\n' >"$ETC/web.env"

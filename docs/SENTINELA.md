@@ -48,8 +48,8 @@ A sentinela só mexe no que está num catálogo fechado, escrito pela equipe do 
 item aceita comando livre.
 
 - **Faxina do disco** (quando o disco chega ao nível sério, e de novo a cada 6 horas enquanto continuar): limpa registros
-  antigos do sistema (o journal, que é onde os serviços do Prumo da Locadora gravam), imagens de container sem nome e os caches de
-  pip, npm e navegador dentro das casas dos agentes. Ela nunca apaga código, banco de dados, conversas, memória, chaves nem
+  antigos do sistema (o journal, que é onde os serviços do Prumo da Locadora gravam), imagens de container sem nome, imagens de
+  versões antigas do Prumo da Locadora (ficam a instalada, a anterior e as que estão em uso) e os caches de pip, npm e navegador dentro das casas dos agentes. Ela nunca apaga código, banco de dados, conversas, memória, chaves nem
   o `.env` de ninguém, e não mexe em `/tmp`, `/var/tmp` nem `/var/log`.
 - **Reserva de disco** (o "balão de ar"): ela guarda um arquivo de 2 GB (no máximo 5% do disco) que não tem nada dentro.
   Se o disco passar de 97%, ela apaga esse arquivo sozinha. Isso devolve fôlego para o servidor seguir funcionando
@@ -147,10 +147,10 @@ Ele avisa se o painel ou o Caddy cair, mesmo que o servidor continue ligado.
 
 ## Quando o disco enche de coisa que a faxina não cobre
 
-Se o disco continua cheio depois da faxina, a sentinela diz quais são as maiores pastas, inclusive `/tmp`, `/var/tmp` e
+Se o disco continua cheio depois da faxina, a sentinela diz quais são as maiores pastas, inclusive `/var/backups`, `/tmp`, `/var/tmp` e
 `/var/log`, que ela só mede e nunca apaga sozinha. A **faxina guiada** é uma
 conversa com o Admin: ele roda `sudo prumo sentinela levantar`, mostra a lista para você e explica o que cada pasta é.
-**Só apaga com o seu ok, pasta por pasta.** Código, bancos de dados, conversas, memória e o `.env` ficam sempre de fora.
+Para os backups, `sudo prumo backup listar` diz quais já podem sair. **Só apaga com o seu ok, pasta por pasta.** Código, bancos de dados, conversas, memória e o `.env` ficam sempre de fora.
 Se a solução for mais espaço, o caminho é aumentar o disco no provedor da VPS.
 
 ## Ajustes

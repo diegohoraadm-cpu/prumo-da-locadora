@@ -4,6 +4,7 @@
   "itens": [
     {"id": "journal", "descricao": "registros antigos do sistema (journal), mantendo até 500 MB", "tipo": "journal-vacuum"},
     {"id": "imagens-soltas", "descricao": "imagens de container sem nome (nunca as que estão em uso)", "tipo": "podman-prune-dangling"},
+    {"id": "imagens-antigas", "descricao": "imagens de versões antigas do Prumo da Locadora (ficam a instalada, a anterior e as que estão em uso)", "tipo": "podman-versoes-antigas"},
     {"id": "cache-agentes", "descricao": "caches de pip, npm e navegador dentro das casas dos agentes", "tipo": "cache-agente",
      "base": "/var/lib/dgclaw/agentes", "casa": "home",
      "caminhos": [".cache/pip", ".npm/_cacache", ".cache/google-chrome/*/Cache", ".cache/google-chrome/*/Code Cache",

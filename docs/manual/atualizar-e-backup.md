@@ -140,7 +140,11 @@ corrompido; se algum não abrir, o comando para e diz o motivo.
 **Como pedir.** "Admin, faz um backup." Ou, no terminal: `sudo prumo backup`. Variações: `--sem-casas` deixa de
 fora a memória e as conversas dos agentes (só se o disco estiver curto) e `--simular` mostra o que faria.
 `sudo prumo backup listar` mostra a data, o motivo, a versão, o tamanho e se as casas entraram. Uma pasta sem
-`MANIFESTO.txt` aparece como "incompleto" e não serve para restaurar.
+`MANIFESTO.txt` aparece como "incompleto" e não serve para restaurar. No fim, a lista diz quantos backups existem,
+quanto ocupam e quais já podem sair.
+
+**Liberar o espaço dos antigos.** "Admin, mostra os backups antigos." Cada atualização guarda um backup completo e
+nenhum sai sozinho. O Admin mostra os que já não servem para voltar atrás e só apaga com o seu ok, pasta por pasta.
 
 **O que entra:**
 
@@ -155,8 +159,8 @@ agentes, que o Prumo da Locadora refaz; e programas que alguém instalou dentro 
 
 - Um backup que fica só na VPS some junto com ela. Copie de vez em quando para outro lugar por canal seguro (SSH),
   porque ele guarda chaves e o hash da senha. O [BACKUP.md](../BACKUP.md) traz os comandos `scp` e `rsync`.
-- Nenhum comando do Prumo da Locadora apaga backup. O Admin nunca apaga o mais recente nem os que o sistema fez antes de
-  restaurar ou voltar.
+- Nenhum comando do Prumo da Locadora apaga backup. O Admin nunca apaga o mais recente, o da última atualização nem os
+  que o sistema fez antes de restaurar ou voltar.
 - Nunca cole o conteúdo de um backup na conversa: ele tem segredos.
 
 ## Restaurar

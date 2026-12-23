@@ -271,7 +271,7 @@ Backup e restauracao
       Leva a configuracao (/etc/dgclaw), os dados (/var/lib/dgclaw, com as casas dos agentes), o Admin
       e a conversa do Admin. --sem-casas deixa de fora as casas (memoria e conversas dos agentes).
       Nunca apaga backup nenhum. Exemplo:  sudo prumo backup
-  dgclaw backup listar                      lista os backups: data, motivo, versao, tamanho e se tem as casas
+  dgclaw backup listar                      lista os backups: data, motivo, versao, tamanho e se tem as casas; no fim, quais ja podem sair
   dgclaw restaurar <pasta-do-backup> [--simular] [--mesmo-assim]
       Devolve configuracao, dados e Admin do backup (antes, faz um backup do estado de agora, para voce
       poder desfazer). So restaura backup da mesma versao instalada; para voltar codigo e dados juntos
@@ -4160,6 +4160,16 @@ com_trava_de_restauracao() (
     ( exec {fd}>&-; "$@" )
 )
 
+# Atualizar, voltar e restaurar leem backups antigos: seguram esta trava em modo compartilhado do comeco ao fim. Quem apaga
+# um backup (docs/BACKUP.md, "Apagar os antigos") a pega em modo exclusivo, entao os dois nunca acontecem ao mesmo tempo.
+com_trava_dos_backups() (
+    local fd
+    ( umask 077; mkdir -p "$R/run/dgclaw-travas" )
+    exec {fd}>"$R/run/dgclaw-travas/backups.lock"
+    flock -s -w 60 "$fd" || falha "um backup antigo esta sendo apagado agora, e esta operacao pode precisar dele. Nada foi mudado." "aguarde um minuto e rode de novo."
+    ( exec {fd}>&-; "$@" )
+)
+
 main() {
     local args=() a pede_ajuda=0
     for a in "$@"; do
@@ -4206,10 +4216,10 @@ main() {
         atualizar)
             case "${1:-}" in
                 --checar|--aviso) aviso_atualizacao_main "$@" ;;
-                *) atualizar_main "$@" ;;
+                *) com_trava_dos_backups atualizar_main "$@" ;;
             esac ;;
         backup) backup_main "$@" ;;
-        restaurar) com_trava_de_restauracao -x restaurar_main "$@" ;;
+        restaurar) com_trava_de_restauracao -x com_trava_dos_backups restaurar_main "$@" ;;
         versao|--version) versao_main "$@" ;;
         personalizacoes) personalizacoes_main "$@" ;;
         emergencia) exec bash "$APP_DIR/lib/emergencia.sh" "$@" ;;

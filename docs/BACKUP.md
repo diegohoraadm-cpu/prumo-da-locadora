@@ -58,6 +58,31 @@ Mostra, para cada pasta: a data, o motivo, a versão, o tamanho e se as casas do
 sem `MANIFESTO.txt` aparece como "incompleto": o backup foi interrompido (disco cheio, por exemplo) e não
 serve para restaurar.
 
+No fim, a lista diz quantos backups existem, quanto ocupam e **quais já podem sair**. A quantidade e o tamanho
+aparecem também no resumo de cada atualização. Ele nunca oferece os que servem para voltar atrás:
+
+- o mais recente, e o mais recente com as casas dos agentes;
+- o da última atualização (é ele que permite voltar de versão);
+- os `antes-de-restaurar` e `antes-de-voltar`;
+- os incompletos com menos de um dia (podem estar sendo feitos agora).
+
+Antes de indicar algum, o comando abre e confere todos os que ficam (pode levar alguns minutos). Se um deles não passar
+na conferência, ou se houver uma restauração ou atualização rodando ou parada no meio, nenhum é oferecido.
+
+### Apagar os antigos
+
+O sistema só mostra; quem decide é o dono. O roteiro do Admin:
+
+1. Rode `sudo dgclaw backup listar` e use só os nomes que ela diz que podem sair.
+2. Mostre ao dono cada pasta, com a data e o tamanho, diga que apagar não tem volta e espere o ok de cada uma.
+   Se ele quiser guardar alguma, copie-a antes para fora do servidor (abaixo).
+3. Com o ok, rode a lista **de novo**: ela não indica nenhum se uma restauração ou atualização tiver começado.
+4. Apague uma pasta por vez, pelo caminho completo e escrito por extenso (nunca com `*` nem com variável), e sob a
+   trava dos backups: comece o comando com `flock -x -n /run/dgclaw-travas/backups.lock`. Atualizar, voltar de versão e
+   restaurar seguram a mesma trava do começo ao fim: se uma delas estiver rodando, nada é apagado, e se começar nessa
+   hora, espera.
+5. Rode a lista mais uma vez e conte quanto espaço voltou.
+
 ## Restaurar
 
 ```bash
@@ -121,7 +146,7 @@ e rode `sudo dgclaw restaurar` apontando para ela.
 - **Nenhum comando do Prumo da Locadora apaga backup.** Só o dono pede para apagar um, e o Admin nunca apaga o mais
   recente nem um `antes-de-restaurar` ou `antes-de-voltar`.
 - Se o disco encher, o `tar` falha e o comando diz isso sem seguir. Libere espaço (`du -sh /var/backups/dgclaw/*`,
-  `podman image prune`) e rode de novo.
+  `sudo dgclaw sentinela faxinar --executar`) e rode de novo.
 - Backup tem segredos. Nunca cole o conteúdo de `config.tar.gz` ou `cofre.env` no chat.
 
 ## Para quem estende o Prumo da Locadora

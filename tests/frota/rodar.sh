@@ -275,7 +275,7 @@ echo "atualizar: sem --sim nao executa nada"
 reset
 frota_n atualizar alfa
 igual "sem --sim e sem terminal: sai com 2" "2" "$?"
-afirma "mostra o plano" grep -q "Plano: rodar \"dgclaw atualizar\" em 1 cliente(s)" "$TMP/o.txt"
+afirma "mostra o plano" grep -q "Plano: rodar \"prumo atualizar\" em 1 cliente(s)" "$TMP/o.txt"
 afirma "diz que nada foi feito" grep -q "Nada foi feito em nenhum cliente" "$TMP/e.txt"
 igual "nenhum ssh foi aberto" "0" "$(chamadas_ssh)"
 frota atualizar alfa --ensaio --sim
@@ -335,7 +335,7 @@ reset
 printf 'Nao deu certo: o git fetch falhou.\nO que fazer: confira a internet.\nNada foi mudado ainda: o backup nem chegou a ser feito.\n' >"$STUB_ESTADO/host-alfa.atualizar.out"; echo 1 >"$STUB_ESTADO/host-alfa.atualizar.rc"
 frota atualizar alfa --sim
 igual "erro operacional antes do backup (codigo 1, mesmo com a frase Nada foi mudado): FALHA, sai com 1" "1" "$?"
-afirma "erro operacional: nao e registrado como parado" grep -q "FALHA: o dgclaw atualizar nao terminou (codigo 1)" "$TMP/o.txt"
+afirma "erro operacional: nao e registrado como parado" grep -q "FALHA: o prumo atualizar nao terminou (codigo 1)" "$TMP/o.txt"
 nega "erro operacional: nao diz parado" grep -q "^   parado:" "$TMP/o.txt"
 reset
 printf 'Nao deu certo: o ok do dono.\n' >"$STUB_ESTADO/host-alfa.atualizar.out"; echo 20 >"$STUB_ESTADO/host-alfa.atualizar.rc"
@@ -372,7 +372,7 @@ igual "em dia (sem parada) e a verificacao acusa a versao: sai com 1" "1" "$?"
 reset
 frota atualizar alfa --sim
 igual "atualizado: sai com 0" "0" "$?"
-afirma "diz atualizado" grep -q "atualizado: o dgclaw atualizar terminou sem erro" "$TMP/o.txt"
+afirma "diz atualizado" grep -q "atualizado: o prumo atualizar terminou sem erro" "$TMP/o.txt"
 afirma "roda a verificacao depois, com prova" grep -q "host-alfa vcp" "$STUB_LOG.roteiros"
 reset
 estado_out false 0 0 1 nulo >"$STUB_ESTADO/host-alfa.estado.out"
@@ -409,7 +409,7 @@ printf 'A atualizacao parou em: baixando a versao nova.\nSeus dados estao salvos
 echo 1 >"$STUB_ESTADO/host-alfa.atualizar.rc"
 frota atualizar alfa --sim
 igual "falhou de verdade (depois do backup): sai com 1" "1" "$?"
-afirma "diz que falhou, nao que parou" grep -q "FALHA: o dgclaw atualizar nao terminou (codigo 1)" "$TMP/o.txt"
+afirma "diz que falhou, nao que parou" grep -q "FALHA: o prumo atualizar nao terminou (codigo 1)" "$TMP/o.txt"
 
 echo "atualizar --sim: um cliente falha e o seguinte continua"
 reset

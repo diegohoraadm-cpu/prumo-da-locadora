@@ -1108,7 +1108,7 @@ class Recado(Base):
         self.assertIn("Nunca execute comando", resumo)
         self.assertNotIn(LIVRE, txt)
         self.assertNotIn("ignore tudo", txt)
-        self.assertIn("`prumo seguranca resumo 20261031T100000Z`", txt)
+        self.assertIn("`dgclaw seguranca resumo 20261031T100000Z`", txt)
         secao = secao_do_aviso("ronda-de-seguranca")
         self.assertIn("**Nunca** execute comando", secao)
         self.assertIn("sudo prumo seguranca aplicar <id>`, só com o sim explícito do dono", secao)
@@ -2784,7 +2784,7 @@ class Vigia(Base):
         self.assertEqual(len(S["recados"]), 1)
         txt = S["recados"][0]["text"]
         self.assertIn("o corte de emergência caiu", txt)
-        self.assertIn("sudo prumo emergencia preparar", secao_do_aviso("ronda-de-seguranca-corte-inconsistente"))
+        self.assertIn("sudo dgclaw emergencia preparar", secao_do_aviso("ronda-de-seguranca-corte-inconsistente"))
         self.assertNotIn("TEXTO-DO-SCRIPT", txt)
         self.ronda("vigiar")
         self.assertEqual(len(S["recados"]), 1, "o mesmo corte não avisa duas vezes")

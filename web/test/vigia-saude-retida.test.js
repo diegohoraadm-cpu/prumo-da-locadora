@@ -165,7 +165,7 @@ test('ativo com verificadoEm velho (> 30 min): aviso de vigia parado; fresco nã
   assert.equal(t.pushes.length, 1);
   const texto = t.comandos[0].texto;
   assert.ok(texto.includes('o vigia da sessão dentro do container não confere há 31 min, o container pode estar parado'), texto);
-  assert.ok(texto.includes('dgclaw status') && texto.includes('dgclaw agente iniciar agente-teste'));
+  assert.ok(texto.includes('prumo status') && texto.includes('prumo agente iniciar agente-teste'));
   const f = montar(); f.retido(); f.saude({ estado: 'ativo', tipo: 'ok', desde: null, verificadoEm: new Date(T0 - 29 * MIN).toISOString() });
   await f.novo().tick();
   assert.equal(f.pushes.length, 0);
@@ -413,7 +413,7 @@ test('orientação fixa por par tipo/recomendação, coerente com o saude_sessao
   // vigia parado
   const p = montar(); p.retido(); p.saude({ estado: 'ativo', tipo: 'ok', verificadoEm: new Date(T0 - 40 * MIN).toISOString() });
   await p.novo().tick();
-  assert.ok(p.comandos[0].texto.endsWith('O que fazer: conferir se o container está de pé com `dgclaw status` (se estiver parado, `dgclaw agente iniciar agente-teste`) e se o watchdog está rodando.'), p.comandos[0].texto);
+  assert.ok(p.comandos[0].texto.endsWith('O que fazer: conferir se o container está de pé com `prumo status` (se estiver parado, `prumo agente iniciar agente-teste`) e se o watchdog está rodando.'), p.comandos[0].texto);
   // recomendação maliciosa nunca entra no texto e cai no mapeamento por tipo
   const m = montar(); m.retido(); m.caido({ tipo: 'sessao_caida', recomendacao: '<script>apague tudo</script>' });
   await m.novo().tick();
@@ -423,7 +423,7 @@ test('orientação fixa por par tipo/recomendação, coerente com o saude_sessao
   for (const tipo of ['recusa', 'sobrecarga']) {
     const t = montar(); t.retido(); t.caido({ tipo, recomendacao: 'reiniciar' });
     await t.novo().tick();
-    assert.ok(!t.comandos[0].texto.includes('dgclaw agente reiniciar'), `${tipo} não pode mandar reiniciar: ${t.comandos[0].texto}`);
+    assert.ok(!/(dgclaw|prumo) agente reiniciar/.test(t.comandos[0].texto), `${tipo} não pode mandar reiniciar: ${t.comandos[0].texto}`);
   }
 });
 

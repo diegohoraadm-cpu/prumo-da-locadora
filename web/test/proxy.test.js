@@ -236,7 +236,7 @@ function gravarManifesto(pasta, destino) {
 /** A Tela nao da comando: toda mensagem de reparo aponta a secao do doc e nao traz apt, sudo nem prumo atualizar. */
 function conferirReparo(texto, nome) {
   assert.match(texto, /Reparo do noVNC/, nome);
-  assert.doesNotMatch(texto, /apt|sudo|dgclaw atualizar/, nome);
+  assert.doesNotMatch(texto, /apt|sudo|(dgclaw|prumo) atualizar/, nome);
 }
 
 /** Painel falso que conta os pedidos a /tela/novnc/ (o Web nunca deve consulta-lo) e devolve HTML do agente. */

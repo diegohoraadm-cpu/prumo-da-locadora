@@ -67,7 +67,7 @@ test('arquivo ilegível: 503 com o caminho e o que fazer, e o erro vai para o lo
     assert.equal(r.status, 503);
     assert.equal(r.json.ok, false);
     assert.ok(r.json.erro.includes(path.join(w.dados, 'sentinela', 'estado.json')));
-    assert.match(r.json.erro, /sudo dgclaw sentinela rodar/);
+    assert.match(r.json.erro, /sudo prumo sentinela rodar/);
     assert.match(w.log.texto(), /\[erro\] Sentinela: Não consegui ler/);
   } finally { await w.fechar(); }
 });
@@ -289,7 +289,7 @@ test('testar: motor ausente, saída ilegível e timeout viram erro em português
   const resSem = { writeHead(st) { this.status = st; }, end(t) { this.corpo = t; } };
   await sem.s.rotas({ method: 'POST' }, resSem, new URL('http://x/api/v1/sentinela/testar'), { usuario: 'dono' });
   assert.equal(resSem.status, 503);
-  assert.match(JSON.parse(resSem.corpo).erro, /dgclaw atualizar/);
+  assert.match(JSON.parse(resSem.corpo).erro, /prumo atualizar/);
 
   const appDir = pastaTemp('app3');
   const script = path.join(appDir, 'seguranca', 'sentinela', 'sentinela.py');

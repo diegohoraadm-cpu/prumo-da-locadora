@@ -553,7 +553,7 @@ confere "o corte segue mesmo sem o indicador: exit 0" "0" "$RC"
 [[ -f "$RAIZ/var/lib/dgclaw/emergencia/cortado" ]] && ok "o marcador do corte foi gravado" || nok "marcador do corte ausente"
 [[ -z "$(ls -A "$AUTD")" ]] && ok "as autorizacoes de ligar no boot foram apagadas" || nok "autorizacoes ficaram: $(ls -A "$AUTD")"
 contem "avisa que os agentes nao voltam sozinhos" "$SAIDA" "NÃO voltam sozinhos"
-contem "e diz como ligar de novo" "$SAIDA" "sudo dgclaw agente iniciar"
+contem "e diz como ligar de novo" "$SAIDA" "sudo prumo agente iniciar"
 echo "14e. sem indicador e o sync da limpeza tambem falha: o aviso diz que a partida automatica continua possivel"
 monta_ambiente; liga_tailscale
 mkdir -p "$AUTD"; printf 'slug=ana\ncontainer_id=x\naprovado_em=1\n' >"$AUTD/ana"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # lib/backup.sh: o backup conferido do Prumo da Locadora. Serve a tres comandos:
 #   prumo backup [--sem-casas] [--simular]      backup manual, em /var/backups/dgclaw/<data>-manual
-#   prumo backup listar                         lista os backups que existem
+#   prumo backup listar                         lista os backups que existem e diz quais ja podem sair
 #   prumo restaurar <backup> [--simular] [--mesmo-assim]
 # e ao `prumo atualizar` (lib/atualizar.sh), que faz o mesmo backup antes de mexer em qualquer coisa
 # e usa o proprio atualizar_backup daqui.
@@ -323,6 +323,76 @@ backup_listar() {
             "$(_env_de "$m" motivo)" "$(_env_de "$m" versao)" "$tam" "${casas:--}"
     done < <(find "$DG_BACKUPS" -mindepth 1 -maxdepth 1 ! -name '.*' -type d | sort)
     printf '\nPara voltar a um deles: sudo prumo restaurar %s/<pasta>\n' "$DG_BACKUPS"
+    backup_resumo
+}
+
+# --- os backups antigos -----------------------------------------------------------------------------
+# Aqui so se conta e se mostra. Apagar continua sendo decisao do dono, pasta por pasta (docs/BACKUP.md).
+
+# O nome que o proprio Prumo da Locadora da a uma pasta de backup: data, hora e, as vezes, um sufixo.
+BACKUP_NOME_RX='^[0-9]{8}-[0-9]{6}(-[a-z0-9-]+)?$'
+
+# _backup_nomes: o nome de cada pasta de backup, do mais antigo ao mais novo (link simbolico e outro nome ficam de fora).
+_backup_nomes() {
+    [ -d "$DG_BACKUPS" ] || return 0
+    find "$DG_BACKUPS" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E "$BACKUP_NOME_RX" | sort || true
+}
+
+# _backup_podem_sair: os que nao sao necessarios para voltar atras, um por linha. Ficam sempre: o mais recente, o mais
+# recente com as casas dos agentes, o da ultima atualizacao, os feitos antes de restaurar ou de voltar, os de motivo
+# desconhecido e os sem manifesto com menos de um dia (podem estar sendo feitos agora). Com uma restauracao parada no
+# meio, nenhum pode sair.
+_backup_podem_sair() {
+    local n m motivo limite reg recente="" com_casas="" de_atualizar="" nomes=()
+    for reg in "$DG_BACKUPS"/.restauracao-pendente-*; do
+        if [ -e "$reg" ] || [ -L "$reg" ]; then return 0; fi
+    done
+    limite="$(date -d '1 day ago' +%Y%m%d%H%M%S)" || return 0
+    while IFS= read -r n; do
+        nomes+=("$n")
+        m="$DG_BACKUPS/$n/MANIFESTO.txt"
+        [ -f "$m" ] || continue
+        recente="$n"
+        if [ "$(_env_de "$m" casas_dos_agentes_no_backup)" = sim ]; then com_casas="$n"; fi
+        if [ "$(_env_de "$m" motivo)" = atualizar ]; then de_atualizar="$n"; fi
+    done < <(_backup_nomes)
+    for n in "${nomes[@]}"; do
+        m="$DG_BACKUPS/$n/MANIFESTO.txt"
+        if [ ! -f "$m" ]; then
+            if [ "${n:0:8}${n:9:6}" -lt "$limite" ]; then printf '%s\n' "$n"; fi
+            continue
+        fi
+        motivo="$(_env_de "$m" motivo)"
+        if [ "$motivo" != manual ] && [ "$motivo" != atualizar ]; then continue; fi
+        if [ "$n" = "$recente" ] || [ "$n" = "$com_casas" ] || [ "$n" = "$de_atualizar" ]; then continue; fi
+        printf '%s\n' "$n"
+    done
+}
+
+# _backup_kb <nome>...: a soma, em KB, das pastas pedidas.
+_backup_kb() {
+    local n total=0 kb
+    for n in "$@"; do
+        kb="$(du -skx -- "$DG_BACKUPS/$n" 2>/dev/null | cut -f1)" || kb=""
+        total=$((total + ${kb:-0}))
+    done
+    printf '%s' "$total"
+}
+
+# backup_resumo: quantos backups existem, quanto ocupam e quais ja podem sair. Nao apaga nada.
+backup_resumo() {
+    local n todos=() podem=()
+    while IFS= read -r n; do todos+=("$n"); done < <(_backup_nomes)
+    [ "${#todos[@]}" -gt 0 ] || return 0
+    while IFS= read -r n; do podem+=("$n"); done < <(_backup_podem_sair)
+    printf 'Backups guardados: %s, ocupando %s.\n' "${#todos[@]}" "$(_tamanho_humano "$(_backup_kb "${todos[@]}")")"
+    if [ "${#podem[@]}" -eq 0 ]; then
+        printf 'Nenhum precisa sair: os que existem ainda servem para voltar atras.\n'
+        return 0
+    fi
+    printf 'Antigos que podem sair, se o dono quiser: %s, ocupando %s. Eles nao saem sozinhos.\n' "${#podem[@]}" "$(_tamanho_humano "$(_backup_kb "${podem[@]}")")"
+    for n in "${podem[@]}"; do printf '  %s/%s\n' "$DG_BACKUPS" "$n"; done
+    printf 'Para liberar esse espaco, peca ao Admin no chat: "mostra os backups antigos". Ele so apaga com o seu ok, pasta por pasta.\n'
 }
 
 # --- prumo restaurar ---------------------------------------------------------------------------------

@@ -271,7 +271,7 @@ Backup e restauracao
       Leva a configuracao (/etc/dgclaw), os dados (/var/lib/dgclaw, com as casas dos agentes), o Admin
       e a conversa do Admin. --sem-casas deixa de fora as casas (memoria e conversas dos agentes).
       Nunca apaga backup nenhum. Exemplo:  sudo prumo backup
-  dgclaw backup listar                      lista os backups: data, motivo, versao, tamanho e se tem as casas
+  dgclaw backup listar                      lista os backups: data, motivo, versao, tamanho e se tem as casas; no fim, quais ja podem sair
   dgclaw restaurar <pasta-do-backup> [--simular] [--mesmo-assim]
       Devolve configuracao, dados e Admin do backup (antes, faz um backup do estado de agora, para voce
       poder desfazer). So restaura backup da mesma versao instalada; para voltar codigo e dados juntos

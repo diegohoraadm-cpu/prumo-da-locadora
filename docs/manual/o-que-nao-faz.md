@@ -71,7 +71,7 @@ vale só para a assinatura do Claude ou do Codex está em [PARIDADE-CODEX.md](..
 | Restaura a conversa do Admin | Restaurar não toca nela, para o chat em que você está não voltar no tempo | A conversa do Admin entra no backup, mas a restauração a deixa como está |
 | Restaura as casas dos agentes ao voltar uma atualização | `prumo atualizar --voltar` restaura configuração e Admin, não os dados dos agentes | Para os dados, use `prumo restaurar` com um backup da mesma versão |
 | Restaura backup de outra versão sem aviso | Configuração e dados de uma versão podem não servir ao código de outra | `--mesmo-assim`, só quando você sabe o que está fazendo |
-| Apaga backups antigos | Nenhum comando do Prumo da Locadora apaga backup | Peça ao Admin para apagar um específico; ele nunca apaga o mais recente |
+| Apaga backups antigos | Nenhum comando do Prumo da Locadora apaga backup | Peça ao Admin: "mostra os backups antigos". Ele apaga os que você escolher, nunca o mais recente |
 | Guarda cópia fora da VPS | Um backup que fica só no servidor some junto com ele | Copie por `scp` ou `rsync` ([BACKUP.md](../BACKUP.md)) |
 
 ## Poderes e limites de uso

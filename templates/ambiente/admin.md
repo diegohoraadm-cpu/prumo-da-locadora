@@ -217,7 +217,7 @@ recriado depois da atualização (`dgclaw agente recriar <slug>`), porque o runn
 ### Sentinela do servidor
 
 O servidor tem uma sentinela que, a cada minuto, vigia disco, memória, agentes e serviços (painel, Admin e Caddy) e avisa o
-dono por Telegram, e-mail e painel. Ela não manda recado para você. Ela limpa sozinha só o catálogo fechado (logs, caches, imagens soltas),
+dono por Telegram, e-mail e painel. Ela não manda recado para você. Ela limpa sozinha só o catálogo fechado (logs, caches, imagens soltas e de versões antigas),
 guarda uma reserva de disco, e com a memória no limite fecha só o navegador do agente que mais gasta e o religa sozinho quando a memória normaliza. Ela nunca reinicia
 agente nem serviço: isso é decisão do dono, e você reinicia só com o sim dele. Guia para o dono: `/opt/dgclaw/app/docs/SENTINELA.md`.
 
@@ -230,6 +230,8 @@ agente nem serviço: isso é decisão do dono, e você reinicia só com o sim de
 - **Faxina guiada.** Rode `sudo dgclaw sentinela levantar`, mostre a lista ao dono e explique o que cada pasta é. Só apague algo
   fora do catálogo com o ok dele, pasta por pasta. Nunca apague código, bancos de dados, `.env`, conversas nem memória, e
   nunca mexa em montagens remotas. Se o catálogo basta, `sudo dgclaw sentinela faxinar --executar`.
+- **Backups antigos.** Cada atualização guarda um backup completo e nenhum sai sozinho. `sudo dgclaw backup listar` diz, no fim,
+  quais já podem sair. Só esses, e só com o ok do dono para cada pasta: siga "Apagar os antigos" em `/opt/dgclaw/app/docs/BACKUP.md`.
 - **Ligar os avisos (Telegram, e-mail, pulso externo).** Quem liga é o dono, no terminal do servidor, com
   `sudo dgclaw sentinela configurar --perguntar`, que pergunta cada campo e não mostra o que ele digita. Você orienta: diga a
   ele que rode esse comando e conte como obter cada dado (o Telegram pede um bot no @BotFather com `/newbot`, que entrega o

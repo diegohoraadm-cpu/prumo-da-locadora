@@ -72,6 +72,35 @@ afirma "mostra motivo, versao e se tem as casas" bash -c "grep '$(basename "$B1"
 nega "backup com opcao desconhecida e recusado" dgclaw backup --nada
 igual "nenhum backup foi apagado" "2" "$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d | wc -l)"
 
+echo "backup listar: quais antigos podem sair"
+afirma "com dois backups que ainda servem, nenhum e oferecido" grep -q 'Nenhum precisa sair' "$TMP/o4.txt"
+afirma "diz quantos existem" grep -q '^Backups guardados: 2, ocupando ' "$TMP/o4.txt"
+FALSOS="$TMP/backups-falsos"; GUARDADOS="$TMP/backups-guardados"
+mv "$BACKUPS" "$GUARDADOS"; mkdir -p "$BACKUPS"
+# falso <pasta> <motivo> <casas>: uma pasta de backup so com o manifesto.
+falso() { mkdir -p "$BACKUPS/$1"; printf 'criado_em=x\nmotivo=%s\nversao=1.0.0\ncasas_dos_agentes_no_backup=%s\n' "$2" "$3" >"$BACKUPS/$1/MANIFESTO.txt"; }
+falso 20260101-010101 atualizar sim
+falso 20260102-010101-manual manual sim
+falso 20260103-010101-antes-de-restaurar antes-de-restaurar sim
+falso 20260104-010101-antes-de-voltar antes-de-voltar sim
+falso 20260105-010101 atualizar nao
+falso 20260106-010101-manual manual sim
+falso 20260107-010101-manual manual nao
+falso 20260108-010101-manual manual nao
+falso 20260102-020202 motivo-desconhecido sim
+mkdir -p "$BACKUPS/20260103-020202" "$BACKUPS/$(date +%Y%m%d-%H%M%S)" "$BACKUPS/minha-pasta" "$FALSOS"
+ln -s "$FALSOS" "$BACKUPS/20250101-010101"
+dgclaw backup listar >"$TMP/o4b.txt" 2>&1; rc=$?
+igual "listar sai com 0" "0" "$rc"
+oferecidos="$(sed -n "s|^  $BACKUPS/||p" "$TMP/o4b.txt" | tr '\n' ' ')"
+igual "oferece so os que nao servem mais para voltar atras" "20260101-010101 20260102-010101-manual 20260103-020202 20260107-010101-manual " "$oferecidos"
+afirma "diz que nada sai sozinho e pede o ok do dono" bash -c "grep -q 'Eles nao saem sozinhos' '$TMP/o4b.txt' && grep -q 'com o seu ok' '$TMP/o4b.txt'"
+igual "listar nao apagou nada" "12" "$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d | wc -l)"
+: >"$BACKUPS/.restauracao-pendente-x"
+dgclaw backup listar >"$TMP/o4c.txt" 2>&1
+afirma "com uma restauracao parada no meio, nenhum e oferecido" grep -q 'Nenhum precisa sair' "$TMP/o4c.txt"
+mv "$BACKUPS" "$TMP/backups-de-mentira"; mv "$GUARDADOS" "$BACKUPS"
+
 echo "restaurar: backup de outra versao"
 sed -i 's/^DGCLAW_VERSAO=.*/DGCLAW_VERSAO=1.1.0/' "$ETC/dgclaw.env"
 printf 'GROQ_API_KEY=gsk_mudou\nLINHA_NOVA=1\n' >"$ETC/web.env"

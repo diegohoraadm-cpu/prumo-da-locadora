@@ -449,8 +449,8 @@ mensagem de erro diz isso e repete o comando acima; os dados estão em
 `/var/lib/dgclaw/agentes/<slug>/`.
 
 **Imagem não constrói (falta de disco ou rede).** O fim de `/var/log/dgclaw/imagem.log` diz a causa. Para
-disco: `df -h /` e `podman system df`. Libere só o que é reconstruível: `podman image prune` (imagens
-soltas) e backups velhos de `/var/backups/dgclaw` que o dono aprovar apagar. **Nunca** `podman system
+disco: `df -h /` e `podman system df`. Libere só o que é reconstruível: `sudo dgclaw sentinela faxinar --executar` (caches, imagens
+soltas e imagens de versões antigas) e os backups que `sudo dgclaw backup listar` diz que podem sair, com o ok do dono. **Nunca** `podman system
 prune --volumes` nem apagar `/var/lib/dgclaw`. Depois rode `sudo dgclaw atualizar --sem-baixar`.
 
 **A atualização parou no meio.** A mensagem final diz em qual passo e onde está o backup. Os dados estão

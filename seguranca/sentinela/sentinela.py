@@ -41,7 +41,7 @@ MB = 1024 ** 2
 RESERVA_COMANDOS_S = 15  # com menos que isso de rodada, as consultas por agente não começam comando novo
 SERVICOS_SERVIDOR = ["dgclaw-web", "dgclaw-admin", "caddy"]
 PONTOS_DISCO = ["/", "/var/lib/dgclaw", "/var/lib/containers", "/var/log", "/tmp", "/home"]
-PASTAS_MEDIDAS = ["/var/lib/containers", "/var/log", "/tmp", "/var/tmp", "/root", "/home", "/opt"]
+PASTAS_MEDIDAS = ["/var/lib/containers", "/var/backups", "/var/log", "/tmp", "/var/tmp", "/root", "/home", "/opt"]
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 TOKEN_TG_RE = re.compile(r"\d{5,20}:[A-Za-z0-9_-]{30,60}")
 EMAIL_RE = re.compile(r"^[^@\s,;<>]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,}$")
@@ -619,6 +619,12 @@ def cmd_falso(args):
             return 0, pod.get("iniciado", {}).get(slug, "2026-01-01 00:00:00 +0000 UTC") + "\n"
         st = pod.get("inspect", {}).get(slug, "running")
         return (125, "") if st == "ausente" else (0, st + "\n")
+    if a[:2] == ["podman", "images"] and "--no-trunc" in a:
+        return pod.get("images_rc", 0), pod["images_texto"] if "images_texto" in pod else json.dumps(pod.get("images", []))
+    if a[:2] == ["podman", "ps"]:
+        return pod.get("ps_rc", 0), "".join(f"{i}\n" for i in pod.get("ps_imagens", []))
+    if a[:2] == ["podman", "rmi"]:
+        return pod.get("rmi_rc", {}).get(a[-1], 0), ""
     if a[:2] == ["podman", "stats"]:
         return 0, json.dumps(pod.get("stats", []))
     if a[:2] == ["podman", "exec"] and len(a) >= 6 and a[3] == "systemctl":
@@ -1439,6 +1445,78 @@ def du_por_pasta(alvos, total_s, por_pasta_s, extra=None):
     return res, completo, puladas
 
 
+# As duas famílias de imagem que o Prumo da Locadora constrói. A do login nasce em cima da do agente, por isso sai primeiro.
+FAMILIAS_IMAGEM = ("localhost/dgclaw-login", "localhost/dgclaw-agente")
+RX_VERSAO_IMAGEM = re.compile(r"(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})")
+RX_ID_IMAGEM = re.compile(r"[0-9a-f]{64}")
+
+
+def versao_instalada():
+    """A versão instalada, do dgclaw.env, ou None se não dá para saber (sem ela nenhuma imagem de versão sai)."""
+    try:
+        with open(caminhos()["env"], encoding="utf-8", errors="replace") as f:
+            achadas = [m.group(1) for m in (re.fullmatch(r"\s*DGCLAW_VERSAO=(.*)", l.rstrip("\n")) for l in f) if m]
+    except OSError:
+        return None
+    v = _tira_aspas(achadas[-1]) if achadas else ""
+    return v if RX_VERSAO_IMAGEM.fullmatch(v) else None
+
+
+def imagens_de_versao_antiga():
+    """[(nome:versão, id, bytes)] das imagens do Prumo da Locadora que já podem sair, ou None se alguma consulta falhou. Ficam
+    sempre: a versão instalada, a mais nova entre as outras (a anterior, para voltar rápido), toda imagem usada por um container
+    (parado também), a mesma imagem com um nome fixo (latest, instalada) e qualquer nome que não seja <família>:X.Y.Z."""
+    atual = versao_instalada()
+    if atual is None:
+        ev("imagens antigas: não consegui ler a versão instalada; não tiro nenhuma.")
+        return None
+    rc, s = cmd(["podman", "images", "--no-trunc", "--format", "json"], 20)
+    rc2, usadas = cmd(["podman", "ps", "-a", "--no-trunc", "--format", "{{.ImageID}}"], 20)
+    if rc != 0 or rc2 != 0:
+        ev("imagens antigas: o podman não respondeu à consulta; não tiro nenhuma.")
+        return None
+    usadas = {u.strip().removeprefix("sha256:") for u in usadas.splitlines() if u.strip()}
+    nomes = []
+    try:
+        for i in json.loads(s):
+            ident = str(i["Id"]).removeprefix("sha256:")
+            if not RX_ID_IMAGEM.fullmatch(ident):
+                raise ValueError("id de imagem fora do formato")
+            nomes += [(str(n), ident, int(i.get("Size") or 0)) for n in (i.get("Names") or [])]
+    except (ValueError, KeyError, AttributeError, TypeError):
+        ev("imagens antigas: não entendi a lista do podman; não tiro nenhuma.")
+        return None
+    if any(not RX_ID_IMAGEM.fullmatch(u) for u in usadas):
+        ev("imagens antigas: não entendi a lista de containers do podman; não tiro nenhuma.")
+        return None
+    saem = []
+    for familia in FAMILIAS_IMAGEM:
+        # (nome, id, bytes, versão), com versão None nos nomes que não são de versão
+        da_familia = [(n, ident, b, m.group(0) if (m := RX_VERSAO_IMAGEM.fullmatch(n[len(familia) + 1:])) else None)
+                      for n, ident, b in nomes if n.startswith(familia + ":")]
+        outras = sorted((x for x in da_familia if x[3] and x[3] != atual), key=lambda x: tuple(map(int, x[3].split("."))))
+        presas = usadas | {ident for _, ident, _, v in da_familia if v is None or v == atual}
+        saem += [(n, ident, b) for n, ident, b, _ in outras[:-1] if ident not in presas]
+    return saem
+
+
+def tira_imagens_antigas(timeout):
+    """`podman rmi` sem --force, uma por vez: se um container passou a usar a imagem entre a consulta e agora, o podman recusa."""
+    saem = imagens_de_versao_antiga()
+    if saem is None:
+        return 1
+    fim, pior = time.time() + timeout, 0
+    for nome, _, _ in saem:
+        sobra = fim - time.time()
+        if sobra < 2 or _acabou_tempo():
+            _PARCIAL["v"] = True
+            break
+        rc, _ = cmd(["podman", "rmi", nome], sobra)
+        ev(f"imagens antigas: {nome} " + ("saiu." if rc == 0 else f"ficou (o podman respondeu {rc})."))
+        pior = pior or rc
+    return pior
+
+
 def estima_item(item):
     """Quanto o item liberaria, em bytes (None se não dá para estimar)."""
     t = item["tipo"]
@@ -1447,6 +1525,10 @@ def estima_item(item):
     if t == "journal-vacuum":
         r, _ = du_bytes([P("var/log/journal")], 20)
         return max(0, sum(r.values()) - 500 * MB) if r else None
+    if t == "podman-versoes-antigas":
+        saem = imagens_de_versao_antiga()
+        # A imagem do login divide quase tudo com a do agente: conto só a do agente, uma vez por imagem.
+        return None if saem is None else sum({ident: b for n, ident, b in saem if n.startswith(FAMILIAS_IMAGEM[1] + ":")}.values())
     if t == "podman-prune-dangling":
         rc, s = cmd(["podman", "images", "--filter", "dangling=true", "--format", "json"], 20)
         try:
@@ -1465,6 +1547,8 @@ def executa_item(item, timeout):
         rc, _ = cmd(["journalctl", "--vacuum-size=500M"], timeout)
     elif t == "podman-prune-dangling":
         rc, _ = cmd(["podman", "image", "prune", "-f"], timeout)
+    elif t == "podman-versoes-antigas":
+        rc = tira_imagens_antigas(timeout)
     elif t == "cache-agente":
         limpar_cache_agentes(item)
         rc = 0
@@ -2255,7 +2339,7 @@ def corpo_aviso(cfg, a, est, agentes_mal, agora_ts):
             L.append("")
             L.append("Maiores pastas:")
             if pastas:
-                L += [f"• {p['caminho']}: {fmt_gb(p['gb'])} GB" for p in pastas]
+                L += [f"• {p['caminho']}: {fmt_gb(p['gb'])} GB" + (" (os backups do Prumo da Locadora)" if p["caminho"] == "/var/backups" else "") for p in pastas]
             else:
                 L.append("não deu tempo de medir as pastas")
             L.append("")
@@ -2433,7 +2517,8 @@ def cmd_levantar(args):
     else:
         print("As 20 maiores pastas (nada foi apagado):" + ("" if completo else " (alguma medição parou no tempo limite, a lista pode estar incompleta)"))
         for o in out:
-            print(f"  {fmt_gb(o['gb']):>7} GB  {o['caminho']}  " + (f"[a faxina limpa isto: {o['item_faxina']}]" if o["item_faxina"] else "[fora da faxina automática: só apague com o ok do dono]"))
+            print(f"  {fmt_gb(o['gb']):>7} GB  {o['caminho']}  " + (f"[a faxina limpa isto: {o['item_faxina']}]" if o["item_faxina"]
+                  else "[backups: veja quais podem sair com sudo prumo backup listar]" if dentro_de(o["caminho"], "/var/backups/dgclaw") else "[fora da faxina automática: só apague com o ok do dono]"))
         for p in puladas:
             print(f"  pulei {p}")
         print("Para limpar o que o catálogo cobre: sudo prumo sentinela faxinar --executar")
@@ -2444,7 +2529,7 @@ def item_do_caminho(c):
     if c.startswith("/var/log/journal"):
         return "journal"
     if c.startswith("/var/lib/containers"):
-        return "imagens-soltas"
+        return "imagens-soltas e imagens-antigas"
     m = re.match(r"/var/lib/dgclaw/agentes/[^/]+/home/(\.cache|\.npm)(/|$)", c)
     return "cache-agente" if m else None
 

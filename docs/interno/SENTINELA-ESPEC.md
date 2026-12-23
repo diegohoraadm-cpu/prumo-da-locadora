@@ -173,6 +173,7 @@ aceita comando livre):
 | --- | --- | --- |
 | `journal` | `journal-vacuum` | `journalctl --vacuum-size=500M` |
 | `imagens-soltas` | `podman-prune-dangling` | `podman image prune -f` (só imagens sem nome; **nunca** `-a`, nunca prune de container, volume ou rede) |
+| `imagens-antigas` | `podman-versoes-antigas` | `podman rmi <nome:versão>`, uma por vez e **nunca** com `--force`, só em `localhost/dgclaw-agente` e `localhost/dgclaw-login` com nome `X.Y.Z`. Ficam a versão instalada, a mais nova entre as outras, toda imagem usada por container (parado também) e a que tem um nome fixo (`latest`, `instalada`). Versão ilegível ou podman sem resposta: não tira nenhuma |
 | `cache-agentes` | `cache-agente` | dentro de cada casa de agente `/var/lib/dgclaw/agentes/<slug>/home`: `.cache/pip`, `.npm/_cacache`, `.cache/google-chrome/*/Cache`, `.cache/google-chrome/*/Code Cache`, `.cache/chromium/*/Cache`, `.cache/chromium/*/Code Cache` |
 
 **Segurança do `cache-agente` (crítico).** A casa do agente é controlada por um agente que conversa com
@@ -275,7 +276,7 @@ com o motivo e o comando. RAM: `🧠 Memória em 94% (480 MB livres de 8 GB)` e 
 (soma de RSS por nome, como em `vigia_ram.py`).
 
 **Maiores pastas**: `du -x -s` (com `nice -n 19 ionice -c3`, timeout 20 s no total) nas casas de cada agente,
-`/var/lib/containers`, `/var/log`, `/tmp`, `/var/tmp`, `/root`, `/home`, `/opt`. Resultado em cache por 30
+`/var/lib/containers`, `/var/backups`, `/var/log`, `/tmp`, `/var/tmp`, `/root`, `/home`, `/opt`. Resultado em cache por 30
 minutos. Timeout = escreve "não deu tempo de medir as pastas".
 
 ### Canais (todos independentes; um falhar não impede os outros)

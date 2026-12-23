@@ -107,7 +107,7 @@ mudar nada. Quem: Root. Detalhe geral em [ATUALIZAR.md](../ATUALIZAR.md) e no `p
 | --- | --- | --- |
 | `prumo atualizar` | Baixa a versão nova, faz backup, reinstala e recria os agentes. Opções: `--simular`, `--repo`, `--forcar-local`, `--sem-baixar`, `--sem-backup-agentes`, `--sem-voltar-sozinho`, `--ok-do-dono`, `--segundo-plano`, `--checar`, `--aviso ligar` ou `desligar`, `--voltar <pasta>` | [ATUALIZAR.md](../ATUALIZAR.md), [AVISO-DE-ATUALIZACAO.md](../AVISO-DE-ATUALIZACAO.md) |
 | `prumo backup` | Faz um backup conferido em `/var/backups/dgclaw/<data>-manual`. Opções: `--sem-casas` (deixa de fora a memória e as conversas dos agentes) e `--simular` | [BACKUP.md](../BACKUP.md) |
-| `prumo backup listar` | Lista os backups: data, motivo, versão, tamanho e se as casas dos agentes entraram | [BACKUP.md](../BACKUP.md) |
+| `prumo backup listar` | Lista os backups: data, motivo, versão, tamanho e se as casas dos agentes entraram. No fim, diz quais já podem sair | [BACKUP.md](../BACKUP.md) |
 | `prumo restaurar` | Devolve configuração, dados e Admin de um backup, depois de guardar o estado de agora. `--simular` e `--mesmo-assim` | [BACKUP.md](../BACKUP.md) |
 | `prumo personalizacoes levantar` | Lista o que foi personalizado no programa (registro, clone, cópias do instalador, conversas do Admin) | [PERSONALIZAR.md](../PERSONALIZAR.md) |
 | `prumo personalizacoes conferir` | Confere o registro contra a versão nova e diz se algo cruza; não muda nada | [PERSONALIZAR.md](../PERSONALIZAR.md) |

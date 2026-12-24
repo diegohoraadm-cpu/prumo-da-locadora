@@ -389,11 +389,11 @@ ANTIGO
     _aplica() { # para logo depois do instalador: a imagem e os agentes nao interessam aqui
         # shellcheck disable=SC2016 # os $ sao do bash -c
         env -i "${ENV_BASE[@]}" "$@" bash -c 'set -euo pipefail; . "$1/lib/comum.sh"; . "$1/lib/backup.sh"; . "$1/lib/atualizar.sh"
-            ENSAIO=0; ATU_REPO="$2"; DGCLAW_USUARIO=dono; ATU_VOLTAR_SOZINHO="${SOZINHO:-0}"; ATU_INSTALL_FALHOU=0
+            ENSAIO=0; TRAVA="$3"; ATU_REPO="$2"; DGCLAW_USUARIO=dono; ATU_VOLTAR_SOZINHO="${SOZINHO:-0}"; ATU_INSTALL_FALHOU=0
             for f in exigir_head persistir_antes gravar_estado; do eval "assinatura_$f() { :; }"; done
-            carregar_env_dgclaw() { flock -n "$3" true && echo solta >"$DGCLAW_RAIZ/depois"; exit 0; }
-            atualizar_aplicar "$3"
-            [ "$ATU_INSTALL_FALHOU" = 1 ] && flock -n "$3" true && echo solta >"$DGCLAW_RAIZ/depois"' _ "$REPO" "$clone" "$trava" >"$SAIDA" 2>&1
+            carregar_env_dgclaw() { flock -n "$TRAVA" true && echo solta >"$DGCLAW_RAIZ/depois"; exit 0; }
+            atualizar_aplicar
+            [ "$ATU_INSTALL_FALHOU" = 1 ] && flock -n "$TRAVA" true && echo solta >"$DGCLAW_RAIZ/depois"' _ "$REPO" "$clone" "$trava" >"$SAIDA" 2>&1
     }
     for sozinho in 0 1; do
         rm -f "$RAIZ/durante" "$RAIZ/depois"
@@ -419,7 +419,7 @@ caso_dono_app_clone_na_area_de_troca_nao_e_apagado() {
     echo antes >"$opt/app/marca"; dentro="$opt/.dgclaw-troca-app/clone"
     mkdir -p "$opt/.dgclaw-troca-app"; cp -a "$FALSO" "$dentro"; echo meu >"$dentro/meu"
     # shellcheck disable=SC2016 # os $ sao do bash -c
-    nega "a conferencia para" env -i "${ENV_BASE[@]}" bash -c '. "$1/lib/comum.sh"; ENSAIO=0; conferir_pasta_do_programa "$2"' _ "$REPO" "$dentro" 2>"$SAIDA"
+    nega "a conferencia para" env -i "${ENV_BASE[@]}" bash -c 'exec >"$3" 2>&1; . "$1/lib/comum.sh"; ENSAIO=0; conferir_pasta_do_programa "$2"' _ "$REPO" "$dentro" "$SAIDA"
     afirma "e diz para mover" tem "$SAIDA" "uma pasta de trabalho que o instalador apaga"
     # shellcheck disable=SC2016 # idem
     nega "a copia tambem recusa" env -i "${ENV_BASE[@]}" bash -c '. "$1/lib/comum.sh"; ENSAIO=0; publicar_codigo "$2" "$3"' _ "$REPO" "$dentro" "$opt/app" 2>/dev/null

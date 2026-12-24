@@ -36,5 +36,13 @@ test("caminho ou pasta com trecho escondido: só o dono decide", () => {
   assert.equal(textoDoCartao("Write", { file_path: "/srv/a.txt", content: "x" }, "/srv", []).completo, true);
   assert.equal(textoDoCartao("Write", { file_path: `/srv/${F}/a.txt`, content: "x" }, "/srv", [F]).completo, false);
   assert.equal(bash("ls").completo, true);
-  assert.equal(textoDoCartao("Bash", { command: "ls" }, `/srv/${F}`, [F]).completo, false);
+  const naPasta = textoDoCartao("Bash", { command: "ls" }, `/srv/${F}`, [F]);
+  assert.equal(naPasta.completo, false);
+  assert.match(naPasta.comando, AVISO);
+  assert.match(textoDoCartao("Edit", { file_path: `/srv/${F}/a.txt`, old_string: "a", new_string: "b" }, "/srv", [F]).comando, AVISO);
+  const celula = (cell_id: string, segredos: string[] = []) => textoDoCartao("NotebookEdit", { notebook_path: "/srv/a.ipynb", cell_id, new_source: "x" }, "/srv", segredos);
+  assert.equal(celula("c1").completo, true);
+  assert.equal(celula(`c-${F}`, [F]).completo, false);
+  const longa = "c".repeat(300);
+  assert.ok(celula(longa).comando.includes(longa));
 });

@@ -113,6 +113,8 @@ export function aplicarEvento(s: Sessao, payload: PayloadDeEvento, responder: Re
   // Fora a decisão e a conexão fechada, o pedido sai com o fim de quem o abriu.
   if (payload.event === "SubagentStop" && payload.subagentId) retirarPedidos(s, (p) => p.subagentId === payload.subagentId, "hook:SubagentStop");
   if (!payload.subagentId && ["Stop", "StopFailure", "UserPromptSubmit"].includes(payload.event ?? "")) retirarPedidos(s, (p) => p.subagentId === null, `hook:${payload.event}`);
+  // Um uso que não pediu permissão não pode emprestar o id a uma chamada igual de outro turno, que pode ser de outra pessoa.
+  if (!payload.subagentId && ["SessionStart", "Stop", "StopFailure", "UserPromptSubmit"].includes(payload.event ?? "")) s.usosRecentes.delete("");
   if (payload.event === "PreToolUse") registrarUso(s, payload);
   if (payload.event === "PermissionRequest") {
     if (payload.subagentId) registrarSubagente(s, payload.subagentId);

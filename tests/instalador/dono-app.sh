@@ -408,10 +408,42 @@ ANTIGO
     afirma "com o que ele copiou protegido" igual "$(find "$opt/app" ! -type l -perm /022)" ""
     nega "se ele falha na volta pedida pela pessoa, para" _aplica SAIR_COM=3
     afirma "e o que ele copiou tambem fica protegido" igual "$(find "$opt/app" ! -type l -perm /022)" ""
+    # Mesmo quando anotar o clone tambem falha, o que foi copiado ja esta protegido.
+    rm "$e/dgclaw.env"; mkdir "$e/dgclaw.env"
+    nega "se ele falha e o registro do clone tambem, para" _aplica SAIR_COM=3
+    afirma "com os arquivos protegidos do mesmo jeito" igual "$(find "$opt/app" ! -type l -perm /022)" ""
+    rmdir "$e/dgclaw.env"; : >"$e/dgclaw.env"
     exec 7>>"$trava"; flock -n 7; rm -f "$RAIZ/durante"
     nega "com uma instalacao em andamento, a volta para" _aplica
     afirma "antes de rodar o instalador antigo" test ! -e "$RAIZ/durante"
     afirma "e diz o motivo" tem "$SAIDA" "outra instalacao do Prumo da Locadora esta em andamento"
+    exec 7>&-
+}
+
+caso_dono_app_voltar_passa_a_trava_ao_instalador_atual() {
+    _sem_root && return 0
+    novo_cenario
+    local clone="$TMP/clone" e="$RAIZ/etc/dgclaw" trava="$RAIZ/run/dgclaw-travas/programa.lock"
+    mkdir -p "$clone/lib" "$RAIZ/opt/dgclaw/app" "$e"; cp "$REPO/lib/comum.sh" "$clone/lib/comum.sh"
+    cat >"$clone/install.sh" <<'ATUAL'
+set -euo pipefail
+. "$(dirname "$0")/lib/comum.sh"; ENSAIO=0
+livre() { if flock -n "$DGCLAW_RAIZ/run/dgclaw-travas/programa.lock" true; then echo livre; else echo ocupada; fi; }
+livre >"$DGCLAW_RAIZ/durante"; trava_programa_pegar; livre >>"$DGCLAW_RAIZ/durante"
+trava_programa_soltar; livre >>"$DGCLAW_RAIZ/durante"; env | grep -c TRAVA_PROGRAMA >>"$DGCLAW_RAIZ/durante" || true
+ATUAL
+    # shellcheck disable=SC2016 # os $ sao do bash -c
+    afirma "a volta termina" env -i "${ENV_BASE[@]}" bash -c 'exec >"$4" 2>&1; set -euo pipefail; . "$1/lib/comum.sh"; . "$1/lib/backup.sh"; . "$1/lib/atualizar.sh"
+        ENSAIO=0; TRAVA="$3"; ATU_REPO="$2"; DGCLAW_USUARIO=dono; ATU_VOLTAR_SOZINHO=0
+        for f in exigir_head persistir_antes gravar_estado; do eval "assinatura_$f() { :; }"; done
+        carregar_env_dgclaw() { flock -n "$TRAVA" true && echo solta >"$DGCLAW_RAIZ/depois"; exit 0; }
+        trava_programa_pegar; atualizar_aplicar' _ "$REPO" "$clone" "$trava" "$SAIDA"
+    afirma "a trava fica ocupada do comeco ao fim do instalador" igual "$(tr '\n' ' ' <"$RAIZ/durante")" "ocupada ocupada ocupada 0 "
+    afirma "e solta depois dele" igual "$(cat "$RAIZ/depois")" solta
+    # Um numero qualquer no ambiente nao vale como trava.
+    exec 7>>"$trava"; flock -n 7
+    # shellcheck disable=SC2016 # idem
+    nega "descritor de outro arquivo nao serve" env -i "${ENV_BASE[@]}" DGCLAW_TRAVA_PROGRAMA_FD=1 bash -c '. "$1/lib/comum.sh"; ENSAIO=0; trava_programa_pegar' _ "$REPO" >/dev/null 2>&1 7>&-
     exec 7>&-
 }
 

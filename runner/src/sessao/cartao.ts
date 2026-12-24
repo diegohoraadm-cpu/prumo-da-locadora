@@ -24,20 +24,23 @@ export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unkno
   const oculta = (v: string): string => mascararTexto(v, segredos);
   const curto = (v: string, max: number): string => (v.length > max ? `${v.slice(0, max - 1)}…` : v);
   const pasta = oculta(texto(cwd));
-  // Qualquer trecho escondido deixa o cartão incompleto: a máscara pode ter levado um destino ou parte da operação.
-  const cartao = (titulo: string, comando: string, escondeu: boolean): TextoDoCartao => ({
-    titulo: curto(umaLinha(oculta(titulo)), TITULO_MAX),
-    comando: comando.length > COMANDO_MAX ? `${comando.slice(0, COMANDO_MAX)}… (cortado)` : comando,
-    pasta: curto(pasta, PASTA_MAX),
-    completo: !escondeu && comando.length <= COMANDO_MAX && pasta.length <= PASTA_MAX && pasta === texto(cwd),
-  });
+  // Recebe o texto bruto e só aqui o esconde e corta. Qualquer trecho escondido ou cortado deixa o cartão incompleto: pode ter
+  // levado um destino ou parte da operação. Os avisos vêm na frente para nunca cair no corte.
+  const cartao = (titulo: string, bruto: string, alcance = ""): TextoDoCartao => {
+    const escondeu = oculta(bruto) !== bruto || pasta !== texto(cwd);
+    const comando = alcance + (escondeu ? PARTE_OCULTA : "") + oculta(bruto);
+    return {
+      titulo: curto(umaLinha(oculta(titulo)), TITULO_MAX),
+      comando: comando.length > COMANDO_MAX ? `${comando.slice(0, COMANDO_MAX)}… (cortado)` : comando,
+      pasta: curto(pasta, PASTA_MAX),
+      completo: !escondeu && comando.length <= COMANDO_MAX && pasta.length <= PASTA_MAX,
+    };
+  };
   const i = (typeof toolInput === "object" && !Array.isArray(toolInput) ? toolInput : {}) as Record<string, unknown>;
   if (ferramenta === "Bash" && texto(i.command).trim()) {
-    // Vem na frente para nunca cair no corte: aprovar assim libera mais do que o mesmo comando confinado.
     const bruto = texto(i.command);
-    const escondeu = oculta(bruto) !== bruto;
-    const alcance = (i.dangerouslyDisableSandbox === true ? FORA_DO_SANDBOX : "") + (escondeu ? PARTE_OCULTA : "");
-    return cartao(texto(i.description).trim() || bruto, alcance + oculta(bruto), escondeu);
+    // Aprovar fora do sandbox libera mais do que o mesmo comando confinado.
+    return cartao(texto(i.description).trim() || bruto, bruto, i.dangerouslyDisableSandbox === true ? FORA_DO_SANDBOX : "");
   }
   if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(ferramenta)) {
     const arquivo = texto(i.file_path) || texto(i.notebook_path) || "(arquivo não informado)";
@@ -50,10 +53,9 @@ export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unkno
     const modo = i.replace_all === true || (Array.isArray(i.edits) && i.edits.some((e) => e?.replace_all === true))
       ? ", todas as ocorrências"
       : ferramenta === "NotebookEdit"
-        ? `, ${{ delete: "exclui", insert: "insere" }[texto(i.edit_mode)] ?? "troca"} a célula ${curto(umaLinha(oculta(texto(i.cell_id))), 80) || "do início"}`
+        ? `, ${{ delete: "exclui", insert: "insere" }[texto(i.edit_mode)] ?? "troca"} a célula ${umaLinha(texto(i.cell_id)) || "do início"}`
         : "";
-    const comando = `${titulo} (${detalhe}${modo})`;
-    return cartao(titulo, oculta(comando), oculta(comando) !== comando);
+    return cartao(titulo, `${titulo} (${detalhe}${modo})`);
   }
   // Das outras ferramentas (as de MCP, por exemplo) não se sabe qual campo guarda um segredo: vão os nomes dos campos e, à
   // vista, só o plano (da ferramenta nativa) e o site da URL, porque o caminho dela também pode ser um segredo (webhook).
@@ -62,7 +64,7 @@ export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unkno
     const url = campo === "url" ? siteDa(texto(v)) : "";
     return `${curto(umaLinha(campo), 80)}: ${url || "(valor não mostrado)"}`;
   });
-  return cartao(ferramenta, oculta([ferramenta, ...linhas].join("\n")), true);
+  return { ...cartao(ferramenta, [ferramenta, ...linhas].join("\n")), completo: false };
 }
 
 function siteDa(v: string): string {

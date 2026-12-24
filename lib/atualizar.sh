@@ -250,23 +250,27 @@ atualizar_rodar_install() {
     fi
     # O link de primeiro acesso, se o instalador gerar um, e credencial: nao vai para o log.
     set +e
-    # Na volta, a trava do programa e deste processo: o instalador nao a herda, para nada que ele deixe rodando a segurar.
+    # Na volta, a trava do programa ja e deste processo. O instalador atual a recebe e a fecha no fim; o antigo nao a
+    # conhece e nao a herda, para nada que ele deixe rodando a segurar.
     (
-        [ -z "${TRAVA_PROGRAMA_FD:-}" ] || exec {TRAVA_PROGRAMA_FD}>&-
+        if [ -n "${TRAVA_PROGRAMA_FD:-}" ]; then
+            if [ -n "$privada" ]; then exec {TRAVA_PROGRAMA_FD}>&-; else export DGCLAW_TRAVA_PROGRAMA_FD="$TRAVA_PROGRAMA_FD"; fi
+        fi
         exec bash "$origem/install.sh" "${args[@]}"
     ) </dev/null 2>&1 | sed 's|primeiro-acesso#[A-Za-z0-9_-]*|primeiro-acesso#(oculto; gere outro com: sudo prumo primeiro-acesso)|'
     rc="${PIPESTATUS[0]}"
     set -e
     if [ -n "$privada" ]; then
+        # O instalador atual ja faz isto depois do npm; o de uma versao antiga, nao. Vem antes de tudo e tambem na falha: o
+        # que ele chegou a copiar ou o npm gravou fica so do root, em qualquer modo de volta.
+        if [ -d "$DG_APP" ]; then
+            ( proteger_codigo "$DG_APP" ) || { [ "$rc" -ne 0 ] || rc=1; aviso "nao consegui acertar o dono dos arquivos de ${DG_APP#"$R"}; a proxima instalacao faz isso de novo."; }
+        fi
         # O instalador anotou a copia como o clone; o clone de verdade continua sendo o da pessoa.
         # Caminho que o instalador nao registraria (espaco, por exemplo): fica o que estava anotado antes.
         if [[ "$ATU_REPO" =~ ^[A-Za-z0-9._/+-]+$ ]]; then repo_antes="$ATU_REPO"; fi
         definir_linha_env "$DG_ETC/dgclaw.env" DGCLAW_REPO "$repo_antes" 644
         rm -rf "$privada"
-        # Falhou no meio: o que ele chegou a copiar ou o npm gravou tambem fica so do root, em qualquer modo de volta.
-        if [ "$rc" -ne 0 ] && [ -d "$DG_APP" ]; then
-            ( proteger_codigo "$DG_APP" ) || aviso "nao consegui acertar o dono dos arquivos de ${DG_APP#"$R"}; a proxima instalacao faz isso de novo."
-        fi
     fi
     [ "$rc" -eq 0 ] || falha "o instalador ($ATU_REPO/install.sh) terminou com codigo $rc." \
         "leia as linhas acima, que mostram a causa. Seus dados estao no backup; rodar de novo e seguro: sudo prumo atualizar --sem-baixar"
@@ -280,14 +284,13 @@ _atu_instalador_antigo() { ! grep -q '^publicar_codigo()' "$ATU_REPO/lib/comum.s
 # atualizar_aplicar: instalar + imagem + agentes. Compartilhado pela atualizacao e pelo --voltar.
 # Chama de novo o proprio dgclaw (o ja instalado, com o codigo novo) para imagem e agentes.
 atualizar_aplicar() {
-    local slug falhou="" extra=() antigo=0
+    local slug falhou="" extra=()
     if [ "$ENSAIO" = 1 ]; then extra=(--ensaio); fi
     ATU_ETAPA="rodando o instalador"
     passo "Rodando o instalador do clone (configuracao e codigo)"
-    # O instalador atual pega a trava do programa sozinho; o de uma versao antiga nao a conhece. Por isso ela e pega
-    # aqui, antes dele, e fica ate os arquivos estarem protegidos. Se o comando parar no meio, ela cai com o processo.
-    # Na volta ela ja veio de atualizar_voltar; com o instalador atual e solta aqui, para ele mesmo pegar.
-    if _atu_instalador_antigo; then antigo=1; trava_programa_pegar; else trava_programa_soltar; fi
+    # O instalador atual pega a trava do programa sozinho; o de uma versao antiga nao a conhece, entao ela e pega aqui.
+    # Na volta ela ja veio de antes da primeira mudanca. Se o comando parar no meio, ela cai com o processo.
+    if _atu_instalador_antigo; then trava_programa_pegar; fi
     if [ "$ATU_VOLTAR_SOZINHO" = 1 ]; then
         # Num subshell o `falha` do instalador so encerra o subshell: quem decide o que fazer e o chamador.
         ( atualizar_rodar_install ) || {
@@ -298,11 +301,7 @@ atualizar_aplicar() {
     else
         atualizar_rodar_install
     fi
-    # O instalador atual ja faz isto depois do npm; o de uma versao antiga, nao.
-    if [ "$antigo" = 1 ]; then
-        proteger_codigo "$DG_APP"
-        trava_programa_soltar
-    fi
+    trava_programa_soltar
     carregar_env_dgclaw
 
     ATU_ETAPA="reconstruindo a imagem dos agentes"
@@ -684,6 +683,8 @@ atualizar_main() {
     # Antes de guardar alteracao local, do backup e de restaurar qualquer coisa: o instalador da versao antiga nao
     # faz esta conferencia.
     conferir_pasta_do_programa "$ATU_REPO"
+    # A volta muda o clone e a configuracao: com outra instalacao em andamento, para antes de tocar em qualquer coisa.
+    if [ -n "$voltar" ]; then trava_programa_pegar; fi
     atualizar_checar_clone
 
     if [ -n "$voltar" ]; then atualizar_voltar "$voltar" "$sem_homes" "$mesmo_assim"; return 0; fi
@@ -927,7 +928,7 @@ atualizar_voltar() {
         info "[ensaio] faria um backup do estado de agora; criaria a branch dgclaw-volta-<data> no commit ${commit_alvo:0:10} em $ATU_REPO"
         info "[ensaio] restauraria $b/config.tar.gz (etc/dgclaw) e $b/admin.tar.gz (opt/dgclaw/admin) por cima do que esta aqui, sem apagar arquivos novos"
     else
-        # Antes da primeira mudanca: com outra instalacao em andamento, nem o clone nem a configuracao sao tocados.
+        # O --voltar ja chega com ela; a volta automatica pega aqui, antes da primeira mudanca.
         trava_programa_pegar
 
         ATU_ETAPA="fazendo o backup do estado de agora"

@@ -409,6 +409,10 @@ rm "$app"; mv "$TMP/app-real" "$app"
 # Com outra instalacao em andamento, a volta para antes de mudar qualquer coisa.
 mkdir -p "$DGCLAW_RAIZ/run/dgclaw-travas"; exec 7>>"$DGCLAW_RAIZ/run/dgclaw-travas/programa.lock"; flock -n 7
 dgclaw atualizar --voltar "$B1" >"$TMP/o5e.txt" 2>&1 7>&-; nega "--voltar para se ha outra instalacao em andamento" test "$?" -eq 0
+echo y >"$CLONE/meu-arquivo.txt"
+dgclaw atualizar --voltar "$B1" --forcar-local >"$TMP/o5f.txt" 2>&1 7>&-; nega "nem com --forcar-local" test "$?" -eq 0
+afirma "o arquivo local continua no clone, e nao num stash" bash -c "[ -f '$CLONE/meu-arquivo.txt' ] && [ -z \"\$(git -C '$CLONE' stash list)\" ]"
+rm -f "$CLONE/meu-arquivo.txt"
 exec 7>&-
 afirma "e diz o motivo" grep -q 'outra instalacao do Prumo da Locadora esta em andamento' "$TMP/o5e.txt"
 afirma "a configuracao continua a de agora" grep -qx 'LINHA_NOVA_DEPOIS_DO_BACKUP=1' "$ETC/web.env"

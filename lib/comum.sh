@@ -325,7 +325,15 @@ conferir_pasta_do_programa() {
 trava_programa_pegar() {
     [ "$ENSAIO" != 1 ] || return 0
     [ -z "${TRAVA_PROGRAMA_FD:-}" ] || return 0 # ja e deste processo
+    local herdada="${DGCLAW_TRAVA_PROGRAMA_FD:-}"
+    unset DGCLAW_TRAVA_PROGRAMA_FD
     trava_arquivo_preparar "$R/run/dgclaw-travas/programa.lock"
+    # Quem chamou este instalador (o --voltar) ja esta com a trava e passou o descritor dela: usa a mesma, para nao haver
+    # um instante solta no meio. So vale se for mesmo este arquivo; senao, segue e pega a sua.
+    if [[ "$herdada" =~ ^[0-9]{1,4}$ ]] && [ "/proc/self/fd/$herdada" -ef "$R/run/dgclaw-travas/programa.lock" ] && flock -n "$herdada"; then
+        TRAVA_PROGRAMA_FD="$herdada"
+        return 0
+    fi
     exec {TRAVA_PROGRAMA_FD}>>"$R/run/dgclaw-travas/programa.lock"
     flock -w 5 "$TRAVA_PROGRAMA_FD" || falha "outra instalacao do Prumo da Locadora esta em andamento neste servidor." "espere ela terminar (para ver: ps aux | grep install.sh) e rode de novo."
 }

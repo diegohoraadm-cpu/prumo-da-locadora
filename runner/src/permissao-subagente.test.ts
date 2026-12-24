@@ -413,6 +413,19 @@ test("cada PreToolUse vale para um pedido só: a chamada repetida sem PreToolUse
   hook("SubagentStop", { subagentId: "agente-e" });
 });
 
+test("uso de um turno anterior que não pediu permissão não empresta o id a um pedido igual do turno seguinte", async () => {
+  for (const fim of ["UserPromptSubmit", "Stop", "StopFailure", "SessionStart"]) {
+    const { s, hook, rodar } = await nova();
+    hook("UserPromptSubmit");
+    await rodar("PreToolUse", { tool_name: "Bash", tool_input: { command: "echo igual" }, tool_use_id: "toolu_velho" }).fim;
+    await esperarAte(() => s.usosRecentes.has(""), 8_000, "o uso");
+    hook(fim);
+    rodar("PermissionRequest", { tool_name: "Bash", tool_input: { command: "echo igual" } });
+    await esperarAte(() => s.pedidosDePermissao.length === 1, 8_000, "o pedido");
+    assert.equal(s.estado.pendentePermissao!.toolUseId, null, fim);
+  }
+});
+
 test("PreToolUse repetido pelo reenvio do hook não vale para um segundo pedido, nem depois de casado", async () => {
   const { s, hook, pedir, rodar, nonce } = await nova();
   const a = await pedir("agente-e", "toolu_A", "echo igual");

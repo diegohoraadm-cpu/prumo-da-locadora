@@ -287,7 +287,11 @@ atualizar_aplicar() {
         # Num subshell o `falha` do instalador so encerra o subshell: quem decide o que fazer e o chamador.
         ( atualizar_rodar_install ) || {
             ATU_INSTALL_FALHOU=1
-            [ "$antigo" = 0 ] || trava_programa_soltar
+            if [ "$antigo" = 1 ]; then
+                # O que ele chegou a copiar tambem fica so do root.
+                if [ -d "$DG_APP" ]; then ( proteger_codigo "$DG_APP" ) || aviso "nao consegui acertar o dono dos arquivos de ${DG_APP#"$R"}; a proxima instalacao faz isso de novo."; fi
+                trava_programa_soltar
+            fi
             return 0
         }
     else

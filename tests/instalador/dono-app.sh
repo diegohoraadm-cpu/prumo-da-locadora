@@ -383,6 +383,7 @@ aqui="$(cd "$(dirname "$0")" && pwd)"
 rsync -a --delete "$aqui/" "$DGCLAW_RAIZ/opt/dgclaw/app/"
 if flock -n "$DGCLAW_RAIZ/run/dgclaw-travas/programa.lock" true; then echo livre; else echo ocupada; fi >"$DGCLAW_RAIZ/durante"
 sleep 20 >/dev/null 2>&1 &
+chmod -R g+w "$DGCLAW_RAIZ/opt/dgclaw/app"
 exit "${SAIR_COM:-0}"
 ANTIGO
     # shellcheck disable=SC2317 # chamada pelo afirma
@@ -404,6 +405,7 @@ ANTIGO
     rm -f "$RAIZ/depois"
     afirma "se o instalador antigo falha, quem chamou decide" _aplica SOZINHO=1 SAIR_COM=3
     afirma "e a trava tambem sai" igual "$(cat "$RAIZ/depois")" solta
+    afirma "com o que ele copiou protegido" igual "$(find "$opt/app" ! -type l -perm /022)" ""
     exec 7>>"$trava"; flock -n 7; rm -f "$RAIZ/durante"
     nega "com uma instalacao em andamento, a volta para" _aplica
     afirma "antes de rodar o instalador antigo" test ! -e "$RAIZ/durante"

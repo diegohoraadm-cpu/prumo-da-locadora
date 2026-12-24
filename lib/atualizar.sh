@@ -263,6 +263,10 @@ atualizar_rodar_install() {
         if [[ "$ATU_REPO" =~ ^[A-Za-z0-9._/+-]+$ ]]; then repo_antes="$ATU_REPO"; fi
         definir_linha_env "$DG_ETC/dgclaw.env" DGCLAW_REPO "$repo_antes" 644
         rm -rf "$privada"
+        # Falhou no meio: o que ele chegou a copiar ou o npm gravou tambem fica so do root, em qualquer modo de volta.
+        if [ "$rc" -ne 0 ] && [ -d "$DG_APP" ]; then
+            ( proteger_codigo "$DG_APP" ) || aviso "nao consegui acertar o dono dos arquivos de ${DG_APP#"$R"}; a proxima instalacao faz isso de novo."
+        fi
     fi
     [ "$rc" -eq 0 ] || falha "o instalador ($ATU_REPO/install.sh) terminou com codigo $rc." \
         "leia as linhas acima, que mostram a causa. Seus dados estao no backup; rodar de novo e seguro: sudo prumo atualizar --sem-baixar"
@@ -282,16 +286,13 @@ atualizar_aplicar() {
     passo "Rodando o instalador do clone (configuracao e codigo)"
     # O instalador atual pega a trava do programa sozinho; o de uma versao antiga nao a conhece. Por isso ela e pega
     # aqui, antes dele, e fica ate os arquivos estarem protegidos. Se o comando parar no meio, ela cai com o processo.
-    if _atu_instalador_antigo; then antigo=1; trava_programa_pegar; fi
+    # Na volta ela ja veio de atualizar_voltar; com o instalador atual e solta aqui, para ele mesmo pegar.
+    if _atu_instalador_antigo; then antigo=1; trava_programa_pegar; else trava_programa_soltar; fi
     if [ "$ATU_VOLTAR_SOZINHO" = 1 ]; then
         # Num subshell o `falha` do instalador so encerra o subshell: quem decide o que fazer e o chamador.
         ( atualizar_rodar_install ) || {
             ATU_INSTALL_FALHOU=1
-            if [ "$antigo" = 1 ]; then
-                # O que ele chegou a copiar tambem fica so do root.
-                if [ -d "$DG_APP" ]; then ( proteger_codigo "$DG_APP" ) || aviso "nao consegui acertar o dono dos arquivos de ${DG_APP#"$R"}; a proxima instalacao faz isso de novo."; fi
-                trava_programa_soltar
-            fi
+            trava_programa_soltar
             return 0
         }
     else
@@ -926,6 +927,9 @@ atualizar_voltar() {
         info "[ensaio] faria um backup do estado de agora; criaria a branch dgclaw-volta-<data> no commit ${commit_alvo:0:10} em $ATU_REPO"
         info "[ensaio] restauraria $b/config.tar.gz (etc/dgclaw) e $b/admin.tar.gz (opt/dgclaw/admin) por cima do que esta aqui, sem apagar arquivos novos"
     else
+        # Antes da primeira mudanca: com outra instalacao em andamento, nem o clone nem a configuracao sao tocados.
+        trava_programa_pegar
+
         ATU_ETAPA="fazendo o backup do estado de agora"
         passo "Fazendo um backup do estado de agora (para poder desfazer o desfazer)"
         backup_agora="$(atualizar_pasta_backup)"

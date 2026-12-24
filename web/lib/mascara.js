@@ -45,21 +45,29 @@ const COOKIE = /\b((?:Set-)?Cookie[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
 
 // Authorization e Proxy-Authorization: o esquema e a credencial saem juntos. Esquema desconhecido ou valor em várias
 // partes (Digest, por exemplo) esconde o resto da linha.
-const AUTORIZACAO = /\b((?:Proxy-)?Authorization\\?["']?[ \t]{0,20}[:=][ \t]{0,20}\\?["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[^\s"'&;|]+|[^\s"'&;|]+(?=["'\r\n]|$)|[^\r\n]+)/gi;
+const AUTORIZACAO = /\b((?:Proxy-)?Authorization\\?["']?[ \t]{0,20}[:=][ \t]{0,20}\\?["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
 
 const ATRIBUICAO = /((?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]*["']?\s*[=:]\s*)(\[segredo oculto\]|"[^"\n]*"|'[^'\n]*'|[^\s"'&;|]+)/gi;
 
+const COM_NOME = new Set([COOKIE, AUTORIZACAO, ATRIBUICAO]); // o nome fica no grupo 1, à vista
+
+/** Acha todos os trechos no texto original, junta os que se cruzam e só então troca, igual a runner/src/mascara-texto.ts: trocar
+ *  uma regra por vez deixaria o primeiro `[segredo oculto]` quebrar o formato que a regra seguinte procura. */
 function mascarar(texto) {
   if (texto == null) return '';
-  let r = String(texto);
-  for (const p of PADROES) { p.lastIndex = 0; r = r.replace(p, OCULTO); }
-  COOKIE.lastIndex = 0;
-  r = r.replace(COOKIE, '$1' + OCULTO);
-  AUTORIZACAO.lastIndex = 0;
-  r = r.replace(AUTORIZACAO, '$1' + OCULTO);
-  ATRIBUICAO.lastIndex = 0;
-  r = r.replace(ATRIBUICAO, '$1' + OCULTO);
-  return r;
+  const t = String(texto);
+  const trechos = [];
+  for (const regra of [...PADROES, ...COM_NOME]) {
+    for (const m of t.matchAll(regra)) trechos.push([m.index + (COM_NOME.has(regra) ? m[1].length : 0), m.index + m[0].length]);
+  }
+  trechos.sort((a, b) => a[0] - b[0]);
+  let r = '';
+  let fim = 0;
+  for (const [de, ate] of trechos) {
+    if (de >= fim) r += t.slice(fim, de) + OCULTO;
+    fim = Math.max(fim, ate);
+  }
+  return r + t.slice(fim);
 }
 
 /** mascarar + e-mails, telefones e hexadecimais longos. */

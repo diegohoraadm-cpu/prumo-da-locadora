@@ -406,6 +406,8 @@ ANTIGO
     afirma "se o instalador antigo falha, quem chamou decide" _aplica SOZINHO=1 SAIR_COM=3
     afirma "e a trava tambem sai" igual "$(cat "$RAIZ/depois")" solta
     afirma "com o que ele copiou protegido" igual "$(find "$opt/app" ! -type l -perm /022)" ""
+    nega "se ele falha na volta pedida pela pessoa, para" _aplica SAIR_COM=3
+    afirma "e o que ele copiou tambem fica protegido" igual "$(find "$opt/app" ! -type l -perm /022)" ""
     exec 7>>"$trava"; flock -n 7; rm -f "$RAIZ/durante"
     nega "com uma instalacao em andamento, a volta para" _aplica
     afirma "antes de rodar o instalador antigo" test ! -e "$RAIZ/durante"
@@ -416,9 +418,16 @@ ANTIGO
 caso_dono_app_clone_na_area_de_troca_nao_e_apagado() {
     _sem_root && return 0
     novo_cenario
-    local opt="$RAIZ/opt/dgclaw" dentro
+    local opt="$RAIZ/opt/dgclaw" dentro pasta
     afirma "a primeira instalacao termina com sucesso" instalacao_basica
-    echo antes >"$opt/app/marca"; dentro="$opt/.dgclaw-troca-app/clone"
+    echo antes >"$opt/app/marca"
+    for pasta in "$opt/admin/.claude/skills"/.dgclaw-troca-{criar-agente,trocar-dominio} "$opt/admin/.claude/skills/criar-agente"; do
+        mkdir -p "$pasta/clone"
+        # shellcheck disable=SC2016 # os $ sao do bash -c
+        nega "a conferencia para em ${pasta##*/}" env -i "${ENV_BASE[@]}" bash -c 'exec >"$3" 2>&1; . "$1/lib/comum.sh"; ENSAIO=0; conferir_pasta_do_programa "$2"' _ "$REPO" "$pasta/clone" "$SAIDA"
+        afirma "e diz para mover" tem "$SAIDA" "uma pasta de trabalho que o instalador apaga"
+    done
+    dentro="$opt/.dgclaw-troca-app/clone"
     mkdir -p "$opt/.dgclaw-troca-app"; cp -a "$FALSO" "$dentro"; echo meu >"$dentro/meu"
     # shellcheck disable=SC2016 # os $ sao do bash -c
     nega "a conferencia para" env -i "${ENV_BASE[@]}" bash -c 'exec >"$3" 2>&1; . "$1/lib/comum.sh"; ENSAIO=0; conferir_pasta_do_programa "$2"' _ "$REPO" "$dentro" "$SAIDA"

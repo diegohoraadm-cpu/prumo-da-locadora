@@ -26,7 +26,7 @@ const PADROES: RegExp[] = [
   /eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g,
 ];
 const COOKIE = /\b((?:Set-)?Cookie[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
-const AUTORIZACAO = /\b((?:Proxy-)?Authorization\\?["']?[ \t]{0,20}[:=][ \t]{0,20}\\?["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[^\s"'&;|]+|[^\s"'&;|]+(?=["'\r\n]|$)|[^\r\n]+)/gi;
+const AUTORIZACAO = /\b((?:Proxy-)?Authorization\\?["']?[ \t]{0,20}[:=][ \t]{0,20}\\?["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
 const ATRIBUICAO = /((?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]*["']?\s*[=:]\s*)(\[segredo oculto\]|"[^"\n]*"|'[^'\n]*'|[^\s"'&;|]+)/gi;
 
 export const REGRAS: RegExp[] = [...PADROES, COOKIE, AUTORIZACAO, ATRIBUICAO];

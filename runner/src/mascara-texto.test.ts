@@ -60,6 +60,11 @@ test("Authorization: cada esquema, sozinho, some inteiro e o resto do comando co
   for (const texto of [
     `Authorization: Digest username="ana", response="${F}"`,
     `Authorization: Esquema-Novo ${F}`,
+    `Authorization: Token token="${F}"`,
+    `Proxy-Authorization: Token token="${F}", nonce="x"`,
+    `curl -H 'Authorization: token="${F}"' https://example.com`,
+    `Authorization: Basic ${F}, realm="${F}"`,
+    `Authorization: Bearer ghp_${"a1".repeat(18)}.${F}`,
     `bash -c "curl -H \\"Authorization: Basic ${F}\\" https://example.com"`,
     `{"Authorization": "Basic ${F}"}`,
     `authorization=Basic ${F}`,
@@ -67,7 +72,7 @@ test("Authorization: cada esquema, sozinho, some inteiro e o resto do comando co
   ]) {
     const r = mascararTexto(texto, []);
     assert.equal(r.includes("Ficticio0"), false, r);
-    assert.equal(web.mascarar(texto).includes("Ficticio0"), false, web.mascarar(texto));
+    assert.equal(web.mascarar(texto), r);
     assert.equal(web.mascarar(r).includes("Ficticio0"), false);
   }
 });

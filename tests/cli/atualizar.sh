@@ -406,6 +406,13 @@ igual "e nada foi para o stash" "" "$(git -C "$CLONE" stash list)"
 rm "$CLONE/meu-arquivo.txt"
 afirma "nada foi restaurado" grep -qx 'LINHA_NOVA_DEPOIS_DO_BACKUP=1' "$ETC/web.env"
 rm "$app"; mv "$TMP/app-real" "$app"
+# Com outra instalacao em andamento, a volta para antes de mudar qualquer coisa.
+mkdir -p "$DGCLAW_RAIZ/run/dgclaw-travas"; exec 7>>"$DGCLAW_RAIZ/run/dgclaw-travas/programa.lock"; flock -n 7
+dgclaw atualizar --voltar "$B1" >"$TMP/o5e.txt" 2>&1 7>&-; nega "--voltar para se ha outra instalacao em andamento" test "$?" -eq 0
+exec 7>&-
+afirma "e diz o motivo" grep -q 'outra instalacao do Prumo da Locadora esta em andamento' "$TMP/o5e.txt"
+afirma "a configuracao continua a de agora" grep -qx 'LINHA_NOVA_DEPOIS_DO_BACKUP=1' "$ETC/web.env"
+igual "e o clone continua na branch de antes" "main" "$(git -C "$CLONE" rev-parse --abbrev-ref HEAD)"
 dgclaw atualizar --voltar "$B1" >"$TMP/o6.txt" 2>&1; rc=$?
 igual "--voltar sai com 0" "0" "$rc"
 [ "$rc" -eq 0 ] || sed 's/^/      | /' "$TMP/o6.txt" | tail -n 30

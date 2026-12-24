@@ -303,7 +303,7 @@ conferir_pasta_do_programa() {
     for pasta in "$DG_OPT/.dgclaw-troca-app" "$DG_ADMIN/.claude/skills"/{,.dgclaw-troca-}{criar-agente,trocar-dominio}; do
         if [ -n "$clone" ] && [[ "$(readlink -f "$clone")/" == "$(readlink -m "$pasta")/"* ]]; then
             falha "o repositorio que voce esta instalando fica dentro de ${pasta#"$R"}, uma pasta de trabalho que o instalador apaga a cada instalacao. Nada foi mudado." \
-                "mova o repositorio inteiro para uma pasta fora de ${DG_OPT#"$R"} (por exemplo, com mv para dentro de /root) e repita o mesmo comando a partir de la, com --repo <pasta nova> se for o dgclaw atualizar."
+                "mova o repositorio inteiro para uma pasta fora de ${DG_OPT#"$R"} (por exemplo, com mv para dentro de /root) e repita o mesmo comando a partir de la, com --repo <pasta nova> se for o prumo atualizar."
         fi
     done
     if [ -d "$DG_APP" ]; then git="$(find -P "$DG_APP" -xdev -name .git -print -quit)"; fi

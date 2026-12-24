@@ -25,8 +25,8 @@ const PADROES: RegExp[] = [
   /dgc_[A-Za-z0-9_-]{16,}/g,
   /eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g,
 ];
-const COOKIE = /\b((?:Set-)?Cookie[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
-const AUTORIZACAO = /\b((?:Proxy-)?Authorization\\?["']?[ \t]{0,20}[:=][ \t]{0,20}\\?["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
+const COOKIE = /((?:Set-)?Cookie[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
+const AUTORIZACAO = /((?:Proxy-)?Authorization\\?["']?[ \t]{0,20}[:=][ \t]{0,20}\\?["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
 const ATRIBUICAO = /((?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]*["']?\s*[=:]\s*)(\[segredo oculto\]|"[^"\n]*"|'[^'\n]*'|[^\s"'&;|]+)/gi;
 
 export const REGRAS: RegExp[] = [...PADROES, COOKIE, AUTORIZACAO, ATRIBUICAO];
@@ -40,6 +40,10 @@ export function trechosOcultos(texto: string, conhecidos: Iterable<string>): [nu
     const temNome = regra === COOKIE || regra === AUTORIZACAO || regra === ATRIBUICAO;
     for (const m of texto.matchAll(regra)) trechos.push([m.index + (temNome ? m[1].length : 0), m.index + m[0].length]);
   }
+  // De novo com as chaves já achadas trocadas por ';' (mesmo comprimento): em `token=<chave>,senha: x`, o valor da primeira
+  // atribuição levaria junto o nome da segunda, e o valor dela ficaria à vista.
+  const semChaves = PADROES.reduce((v, regra) => v.replace(regra, (m) => ";".repeat(m.length)), texto);
+  for (const m of semChaves.matchAll(ATRIBUICAO)) trechos.push([m.index + m[1].length, m.index + m[0].length]);
   trechos.sort((a, b) => a[0] - b[0]);
   const juntos: [number, number][] = [];
   for (const [de, ate] of trechos) {

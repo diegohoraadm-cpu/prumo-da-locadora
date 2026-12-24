@@ -440,6 +440,15 @@ ATUAL
         trava_programa_pegar; atualizar_aplicar' _ "$REPO" "$clone" "$trava" "$SAIDA"
     afirma "a trava fica ocupada do comeco ao fim do instalador" igual "$(tr '\n' ' ' <"$RAIZ/durante")" "ocupada ocupada ocupada 0 "
     afirma "e solta depois dele" igual "$(cat "$RAIZ/depois")" solta
+    # Versao que tem a trava e nao sabe recebe-la: o instalador dela tem que conseguir pegar a sua.
+    sed -i 's/DGCLAW_TRAVA_PROGRAMA_FD/NAO_CONHECE/g' "$clone/lib/comum.sh"; rm "$RAIZ/depois"
+    # shellcheck disable=SC2016 # idem
+    afirma "a volta para uma versao que nao recebe a trava termina" env -i "${ENV_BASE[@]}" bash -c 'exec >"$4" 2>&1; set -euo pipefail; . "$1/lib/comum.sh"; . "$1/lib/backup.sh"; . "$1/lib/atualizar.sh"
+        ENSAIO=0; TRAVA="$3"; ATU_REPO="$2"; DGCLAW_USUARIO=dono; ATU_VOLTAR_SOZINHO=0
+        for f in exigir_head persistir_antes gravar_estado; do eval "assinatura_$f() { :; }"; done
+        carregar_env_dgclaw() { flock -n "$TRAVA" true && echo solta >"$DGCLAW_RAIZ/depois"; exit 0; }
+        trava_programa_pegar; atualizar_aplicar' _ "$REPO" "$clone" "$trava" "$SAIDA"
+    afirma "com a trava pega por ele" igual "$(tr '\n' ' ' <"$RAIZ/durante")" "livre ocupada livre 0 "
     # Um numero qualquer no ambiente nao vale como trava.
     exec 7>>"$trava"; flock -n 7
     # shellcheck disable=SC2016 # idem

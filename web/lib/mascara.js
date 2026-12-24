@@ -41,11 +41,11 @@ const PADROES_DADOS = [
 // NOME=valor, "nome": "valor", nome: valor, quando o nome sugere segredo. Mantém o nome, esconde o valor.
 // Começa na palavra-chave (sem \w* antes dela): o prefixo do nome continua no texto e o custo deixa de crescer com o tamanho da linha.
 // Cabeçalho Cookie/Set-Cookie: o nome fica, o valor inteiro (vários pares separados por ';') sai escondido.
-const COOKIE = /\b((?:Set-)?Cookie[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
+const COOKIE = /((?:Set-)?Cookie[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
 
 // Authorization e Proxy-Authorization: o esquema e a credencial saem juntos. Esquema desconhecido ou valor em várias
 // partes (Digest, por exemplo) esconde o resto da linha.
-const AUTORIZACAO = /\b((?:Proxy-)?Authorization\\?["']?[ \t]{0,20}[:=][ \t]{0,20}\\?["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
+const AUTORIZACAO = /((?:Proxy-)?Authorization\\?["']?[ \t]{0,20}[:=][ \t]{0,20}\\?["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
 
 const ATRIBUICAO = /((?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]*["']?\s*[=:]\s*)(\[segredo oculto\]|"[^"\n]*"|'[^'\n]*'|[^\s"'&;|]+)/gi;
 
@@ -60,6 +60,10 @@ function mascarar(texto) {
   for (const regra of [...PADROES, ...COM_NOME]) {
     for (const m of t.matchAll(regra)) trechos.push([m.index + (COM_NOME.has(regra) ? m[1].length : 0), m.index + m[0].length]);
   }
+  // De novo com as chaves já achadas trocadas por ';' (mesmo comprimento): em `token=<chave>,senha: x`, o valor da primeira
+  // atribuição levaria junto o nome da segunda, e o valor dela ficaria à vista.
+  const semChaves = PADROES.reduce((v, regra) => v.replace(regra, (m) => ';'.repeat(m.length)), t);
+  for (const m of semChaves.matchAll(ATRIBUICAO)) trechos.push([m.index + m[1].length, m.index + m[0].length]);
   trechos.sort((a, b) => a[0] - b[0]);
   let r = '';
   let fim = 0;

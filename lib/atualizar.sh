@@ -290,7 +290,9 @@ atualizar_aplicar() {
     passo "Rodando o instalador do clone (configuracao e codigo)"
     # O instalador atual pega a trava do programa sozinho; o de uma versao antiga nao a conhece, entao ela e pega aqui.
     # Na volta ela ja veio de antes da primeira mudanca. Se o comando parar no meio, ela cai com o processo.
-    if _atu_instalador_antigo; then trava_programa_pegar; fi
+    if _atu_instalador_antigo; then trava_programa_pegar
+    # Ha versoes que tem a trava e nao sabem recebe-la: solta aqui, para o instalador delas pegar a sua.
+    elif ! grep -q 'DGCLAW_TRAVA_PROGRAMA_FD' "$ATU_REPO/lib/comum.sh"; then trava_programa_soltar; fi
     if [ "$ATU_VOLTAR_SOZINHO" = 1 ]; then
         # Num subshell o `falha` do instalador so encerra o subshell: quem decide o que fazer e o chamador.
         ( atualizar_rodar_install ) || {

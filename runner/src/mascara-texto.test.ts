@@ -77,6 +77,22 @@ test("Authorization: cada esquema, sozinho, some inteiro e o resto do comando co
   }
 });
 
+test("chave conhecida colada em outro campo não deixa o valor dele à vista", () => {
+  const chave = "ghp_" + "a1".repeat(18);
+  for (const texto of [
+    `{"saida":"GITHUB_TOKEN=${chave}\\nSENHA: ${F}\\n"}`,
+    `{token: ${chave},senha: ${F}}`,
+    `token=${chave},senha: "${F} ${F}"`,
+    `{"saida":"ok\\nAuthorization: Basic ${F}"}`,
+    `{"saida":"ok\\nCookie: a=1; sid=${F}"}`,
+    `HTTP_AUTHORIZATION=Basic ${F}`,
+  ]) {
+    const r = mascararTexto(texto, []);
+    assert.equal(r.includes("Ficticio0") || r.includes(chave), false, r);
+    assert.equal(web.mascarar(texto), r);
+  }
+});
+
 test("usuário conhecido numa URL não impede de esconder a senha dela", () => {
   const usuario = "integracao-loja";
   const r = mascararTexto(`git clone https://${usuario}:${F}@example.com/x && ls`, [usuario]);

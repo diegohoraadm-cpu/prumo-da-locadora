@@ -43,6 +43,10 @@ const PADROES_DADOS = [
 // Cabeçalho Cookie/Set-Cookie: o nome fica, o valor inteiro (vários pares separados por ';') sai escondido.
 const COOKIE = /\b((?:Set-)?Cookie[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
 
+// Authorization e Proxy-Authorization: o esquema e a credencial saem juntos. Esquema desconhecido ou valor em várias
+// partes (Digest, por exemplo) esconde o resto da linha.
+const AUTORIZACAO = /\b((?:Proxy-)?Authorization\\?["']?[ \t]{0,20}[:=][ \t]{0,20}\\?["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[^\s"'&;|]+|[^\s"'&;|]+(?=["'\r\n]|$)|[^\r\n]+)/gi;
+
 const ATRIBUICAO = /((?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]*["']?\s*[=:]\s*)(\[segredo oculto\]|"[^"\n]*"|'[^'\n]*'|[^\s"'&;|]+)/gi;
 
 function mascarar(texto) {
@@ -51,6 +55,8 @@ function mascarar(texto) {
   for (const p of PADROES) { p.lastIndex = 0; r = r.replace(p, OCULTO); }
   COOKIE.lastIndex = 0;
   r = r.replace(COOKIE, '$1' + OCULTO);
+  AUTORIZACAO.lastIndex = 0;
+  r = r.replace(AUTORIZACAO, '$1' + OCULTO);
   ATRIBUICAO.lastIndex = 0;
   r = r.replace(ATRIBUICAO, '$1' + OCULTO);
   return r;
@@ -64,6 +70,6 @@ function mascararDados(texto) {
 }
 
 // O runner aplica as mesmas regras ao cartão de permissão (runner/src/mascara-texto.ts), e um teste de lá compara as listas.
-const REGRAS = [...PADROES, COOKIE, ATRIBUICAO];
+const REGRAS = [...PADROES, COOKIE, AUTORIZACAO, ATRIBUICAO];
 
 module.exports = { mascarar, mascararDados, OCULTO, REGRAS };

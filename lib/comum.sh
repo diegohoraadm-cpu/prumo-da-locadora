@@ -298,6 +298,11 @@ conferir_pasta_do_programa() {
         falha "o repositorio que voce esta instalando fica dentro de ${DG_APP#"$R"}, que e a pasta do programa instalado, e ela e trocada inteira a cada instalacao. Nada foi mudado." \
             "copie o repositorio inteiro para uma pasta nova, fora dali. Depois tire do programa so o que e do repositorio: a pasta .git ou, se ele ficava numa subpasta, a subpasta. Ai repita o que voce estava fazendo com a copia: o mesmo comando do dgclaw com --repo <pasta nova>, ou o install.sh de la."
     fi
+    # A area de troca e apagada antes da copia: um clone ali dentro sumiria com o historico junto.
+    if [ -n "$clone" ] && [[ "$(readlink -f "$clone")/" == "$(readlink -f "$DG_OPT" || printf '%s' "$DG_OPT")/.dgclaw-troca-app/"* ]]; then
+        falha "o repositorio que voce esta instalando fica dentro de ${DG_OPT#"$R"}/.dgclaw-troca-app, uma pasta de trabalho que o instalador apaga a cada instalacao. Nada foi mudado." \
+            "mova o repositorio inteiro para uma pasta fora de ${DG_OPT#"$R"} (por exemplo, com mv para dentro de /root) e repita o mesmo comando a partir de la, com --repo <pasta nova> se for o dgclaw atualizar."
+    fi
     if [ -d "$DG_APP" ]; then git="$(find -P "$DG_APP" -xdev -name .git -print -quit)"; fi
     if [ -n "$git" ]; then
         falha "ha um repositorio git em ${git#"$R"}, e a pasta do programa e trocada inteira a cada instalacao. Nada foi mudado." \
@@ -323,6 +328,7 @@ trava_programa_pegar() {
 trava_programa_soltar() {
     [ "$ENSAIO" != 1 ] || return 0
     exec {TRAVA_PROGRAMA_FD}>&-
+    TRAVA_PROGRAMA_FD=""
 }
 
 # _trocar_pastas <a> <b>: troca as duas de lugar de uma vez so (RENAME_EXCHANGE do kernel). Nao ha instante
@@ -355,6 +361,12 @@ publicar_codigo() {
     # Area so do instalador, ao lado do destino (mesmo disco). Nada fora dela e apagado pela limpeza.
     troca_dir="$(dirname "$destino")/.dgclaw-troca-$(basename "$destino")"
     nova="$troca_dir/nova"
+    # Ultima barreira antes do rm: a origem nunca pode estar dentro do que vai ser apagado ou trocado.
+    local origem_real
+    origem_real="$(readlink -f "$origem")" || falha "nao achei a pasta $origem para copiar." "confira se ela existe e rode de novo."
+    if [[ "$origem_real/" == "$(readlink -f "$troca_dir" || printf '%s' "$troca_dir")/"* ]] || [[ "$origem_real/" == "$(readlink -f "$destino" || printf '%s' "$destino")/"* ]]; then
+        falha "$origem fica dentro de uma pasta que a copia apaga ($destino ou $troca_dir). Nada foi trocado." "mova a pasta de origem para outro lugar e rode de novo."
+    fi
     _exigir_sem_montagem "$destino"
     _exigir_sem_montagem "$troca_dir"
     executar rm -rf "$troca_dir"

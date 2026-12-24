@@ -43,6 +43,35 @@ test("cookie com aspas escapadas ou coladas não expõe o que vem depois", () =>
   }
 });
 
+test("Authorization: cada esquema, sozinho, some inteiro e o resto do comando continua à vista", () => {
+  for (const nome of ["Authorization", "Proxy-Authorization"]) {
+    for (const esquema of ["Basic ", "Bearer ", "bearer ", "Token ", "NTLM ", ""]) {
+      for (const valor of [F, "Ficticio0"]) {
+        for (const a of ['"', "'"]) {
+          const texto = `curl -H ${a}${nome}: ${esquema}${valor}${a} https://example.com && ls`;
+          const r = mascararTexto(texto, []);
+          assert.equal(r, `curl -H ${a}${nome}: ${OCULTO}${a} https://example.com && ls`);
+          assert.equal(web.mascarar(texto), r);
+          assert.equal(web.mascarar(r), r);
+        }
+      }
+    }
+  }
+  for (const texto of [
+    `Authorization: Digest username="ana", response="${F}"`,
+    `Authorization: Esquema-Novo ${F}`,
+    `bash -c "curl -H \\"Authorization: Basic ${F}\\" https://example.com"`,
+    `{"Authorization": "Basic ${F}"}`,
+    `authorization=Basic ${F}`,
+    `headers={'Authorization': 'Basic ${F}'}`,
+  ]) {
+    const r = mascararTexto(texto, []);
+    assert.equal(r.includes("Ficticio0"), false, r);
+    assert.equal(web.mascarar(texto).includes("Ficticio0"), false, web.mascarar(texto));
+    assert.equal(web.mascarar(r).includes("Ficticio0"), false);
+  }
+});
+
 test("usuário conhecido numa URL não impede de esconder a senha dela", () => {
   const usuario = "integracao-loja";
   const r = mascararTexto(`git clone https://${usuario}:${F}@example.com/x && ls`, [usuario]);

@@ -440,7 +440,7 @@ test("chave privada em várias linhas não chega ao cartão, inteira, sem o fech
       await esperarAte(() => s.pedidosDePermissao.length === 1, 8_000, "o pedido");
       const cartao = s.estado.pendentePermissao!;
       assert.equal(JSON.stringify(s.estado).includes(corpo), false, `${tipo}${tool_name} ${i}`);
-      if (i === 0) assert.match(cartao.comando, /^echo antes\n[\s\S]*\necho depois$/);
+      if (i === 0) assert.match(cartao.comando, /^\(parte do que vai ser executado está oculta aqui.*\)\necho antes\n[\s\S]*\necho depois$/);
       s.responderPermissao("negar", { pedido: cartao.pedido });
       await filho.fim;
     }

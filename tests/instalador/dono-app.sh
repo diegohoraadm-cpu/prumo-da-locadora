@@ -372,6 +372,63 @@ ANTIGO
     afirma "e o registro anterior fica" igual "$(cat "$e/dgclaw.env")" "DGCLAW_REPO=/root/DG-Claw"
 }
 
+caso_dono_app_voltar_segura_a_trava_enquanto_o_instalador_antigo_roda() {
+    _sem_root && return 0
+    novo_cenario
+    local clone="$TMP/clone" opt="$RAIZ/opt/dgclaw" e="$RAIZ/etc/dgclaw" trava="$RAIZ/run/dgclaw-travas/programa.lock" sozinho
+    mkdir -p "$clone/lib" "$opt/app" "$e"; : >"$clone/lib/comum.sh"
+    # O instalador antigo nao conhece a trava. Ele diz se ela esta ocupada, e deixa um processo rodando depois de sair.
+    cat >"$clone/install.sh" <<'ANTIGO'
+aqui="$(cd "$(dirname "$0")" && pwd)"
+rsync -a --delete "$aqui/" "$DGCLAW_RAIZ/opt/dgclaw/app/"
+if flock -n "$DGCLAW_RAIZ/run/dgclaw-travas/programa.lock" true; then echo livre; else echo ocupada; fi >"$DGCLAW_RAIZ/durante"
+sleep 20 >/dev/null 2>&1 &
+exit "${SAIR_COM:-0}"
+ANTIGO
+    # shellcheck disable=SC2317 # chamada pelo afirma
+    _aplica() { # para logo depois do instalador: a imagem e os agentes nao interessam aqui
+        # shellcheck disable=SC2016 # os $ sao do bash -c
+        env -i "${ENV_BASE[@]}" "$@" bash -c 'set -euo pipefail; . "$1/lib/comum.sh"; . "$1/lib/backup.sh"; . "$1/lib/atualizar.sh"
+            ENSAIO=0; ATU_REPO="$2"; DGCLAW_USUARIO=dono; ATU_VOLTAR_SOZINHO="${SOZINHO:-0}"; ATU_INSTALL_FALHOU=0
+            for f in exigir_head persistir_antes gravar_estado; do eval "assinatura_$f() { :; }"; done
+            carregar_env_dgclaw() { flock -n "$3" true && echo solta >"$DGCLAW_RAIZ/depois"; exit 0; }
+            atualizar_aplicar "$3"
+            [ "$ATU_INSTALL_FALHOU" = 1 ] && flock -n "$3" true && echo solta >"$DGCLAW_RAIZ/depois"' _ "$REPO" "$clone" "$trava" >"$SAIDA" 2>&1
+    }
+    for sozinho in 0 1; do
+        rm -f "$RAIZ/durante" "$RAIZ/depois"
+        afirma "a volta termina (sozinho=$sozinho)" _aplica SOZINHO=$sozinho
+        afirma "com a trava ocupada durante o instalador antigo" igual "$(cat "$RAIZ/durante")" ocupada
+        afirma "e solta no fim, mesmo com um processo dele ainda rodando" igual "$(cat "$RAIZ/depois")" solta
+    done
+    rm -f "$RAIZ/depois"
+    afirma "se o instalador antigo falha, quem chamou decide" _aplica SOZINHO=1 SAIR_COM=3
+    afirma "e a trava tambem sai" igual "$(cat "$RAIZ/depois")" solta
+    exec 7>>"$trava"; flock -n 7; rm -f "$RAIZ/durante"
+    nega "com uma instalacao em andamento, a volta para" _aplica
+    afirma "antes de rodar o instalador antigo" test ! -e "$RAIZ/durante"
+    afirma "e diz o motivo" tem "$SAIDA" "outra instalacao do Prumo da Locadora esta em andamento"
+    exec 7>&-
+}
+
+caso_dono_app_clone_na_area_de_troca_nao_e_apagado() {
+    _sem_root && return 0
+    novo_cenario
+    local opt="$RAIZ/opt/dgclaw" dentro
+    afirma "a primeira instalacao termina com sucesso" instalacao_basica
+    echo antes >"$opt/app/marca"; dentro="$opt/.dgclaw-troca-app/clone"
+    mkdir -p "$opt/.dgclaw-troca-app"; cp -a "$FALSO" "$dentro"; echo meu >"$dentro/meu"
+    # shellcheck disable=SC2016 # os $ sao do bash -c
+    nega "a conferencia para" env -i "${ENV_BASE[@]}" bash -c '. "$1/lib/comum.sh"; ENSAIO=0; conferir_pasta_do_programa "$2"' _ "$REPO" "$dentro" 2>"$SAIDA"
+    afirma "e diz para mover" tem "$SAIDA" "uma pasta de trabalho que o instalador apaga"
+    # shellcheck disable=SC2016 # idem
+    nega "a copia tambem recusa" env -i "${ENV_BASE[@]}" bash -c '. "$1/lib/comum.sh"; ENSAIO=0; publicar_codigo "$2" "$3"' _ "$REPO" "$dentro" "$opt/app" 2>/dev/null
+    # shellcheck disable=SC2016 # idem
+    nega "e recusa a origem dentro do destino" env -i "${ENV_BASE[@]}" bash -c '. "$1/lib/comum.sh"; ENSAIO=0; publicar_codigo "$2/skills" "$2"' _ "$REPO" "$opt/app" 2>/dev/null
+    afirma "o clone continua inteiro" igual "$(cat "$dentro/meu")" meu
+    afirma "e o programa instalado tambem" igual "$(cat "$opt/app/marca")" antes
+}
+
 caso_dono_app_repo_novo_so_vale_se_for_o_clone_usado() {
     novo_cenario
     mkdir -p "$TMP/etc/dgclaw"

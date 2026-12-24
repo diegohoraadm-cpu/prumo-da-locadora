@@ -250,7 +250,11 @@ atualizar_rodar_install() {
     fi
     # O link de primeiro acesso, se o instalador gerar um, e credencial: nao vai para o log.
     set +e
-    bash "$origem/install.sh" "${args[@]}" </dev/null 2>&1 | sed 's|primeiro-acesso#[A-Za-z0-9_-]*|primeiro-acesso#(oculto; gere outro com: sudo prumo primeiro-acesso)|'
+    # Na volta, a trava do programa e deste processo: o instalador nao a herda, para nada que ele deixe rodando a segurar.
+    (
+        [ -z "${TRAVA_PROGRAMA_FD:-}" ] || exec {TRAVA_PROGRAMA_FD}>&-
+        exec bash "$origem/install.sh" "${args[@]}"
+    ) </dev/null 2>&1 | sed 's|primeiro-acesso#[A-Za-z0-9_-]*|primeiro-acesso#(oculto; gere outro com: sudo prumo primeiro-acesso)|'
     rc="${PIPESTATUS[0]}"
     set -e
     if [ -n "$privada" ]; then
@@ -272,19 +276,25 @@ _atu_instalador_antigo() { ! grep -q '^publicar_codigo()' "$ATU_REPO/lib/comum.s
 # atualizar_aplicar: instalar + imagem + agentes. Compartilhado pela atualizacao e pelo --voltar.
 # Chama de novo o proprio dgclaw (o ja instalado, com o codigo novo) para imagem e agentes.
 atualizar_aplicar() {
-    local slug falhou="" extra=()
+    local slug falhou="" extra=() antigo=0
     if [ "$ENSAIO" = 1 ]; then extra=(--ensaio); fi
     ATU_ETAPA="rodando o instalador"
     passo "Rodando o instalador do clone (configuracao e codigo)"
+    # O instalador atual pega a trava do programa sozinho; o de uma versao antiga nao a conhece. Por isso ela e pega
+    # aqui, antes dele, e fica ate os arquivos estarem protegidos. Se o comando parar no meio, ela cai com o processo.
+    if _atu_instalador_antigo; then antigo=1; trava_programa_pegar; fi
     if [ "$ATU_VOLTAR_SOZINHO" = 1 ]; then
         # Num subshell o `falha` do instalador so encerra o subshell: quem decide o que fazer e o chamador.
-        ( atualizar_rodar_install ) || { ATU_INSTALL_FALHOU=1; return 0; }
+        ( atualizar_rodar_install ) || {
+            ATU_INSTALL_FALHOU=1
+            [ "$antigo" = 0 ] || trava_programa_soltar
+            return 0
+        }
     else
         atualizar_rodar_install
     fi
     # O instalador atual ja faz isto depois do npm; o de uma versao antiga, nao.
-    if _atu_instalador_antigo; then
-        trava_programa_pegar
+    if [ "$antigo" = 1 ]; then
         proteger_codigo "$DG_APP"
         trava_programa_soltar
     fi

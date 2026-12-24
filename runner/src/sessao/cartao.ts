@@ -1,6 +1,6 @@
 // O texto que o cartão de permissão mostra. É montado aqui, já mascarado: a entrada bruta da ferramenta não entra no
 // estado nem na lista de pedidos.
-import { mascararTexto } from "../mascara-texto.js";
+import { mascararTexto, trechosOcultos } from "../mascara-texto.js";
 
 export interface TextoDoCartao {
   titulo: string;
@@ -13,27 +13,39 @@ export interface TextoDoCartao {
 const TITULO_MAX = 140;
 const COMANDO_MAX = 8_000;
 const PASTA_MAX = 500;
+const PARTE_OCULTA = "(parte do que vai ser executado está oculta aqui, por conter um segredo: confira no terminal antes de aprovar)\n";
 const FORA_DO_SANDBOX = "(executar fora do sandbox)\n";
 
 const texto = (v: unknown): string => (typeof v === "string" ? v : "");
 const umaLinha = (v: string): string => v.replace(/\s+/g, " ").trim();
+
+/** O trecho escondido de um comando é só um valor? Com espaço, aspas no meio, `;`, `$`, crase ou o endereço de uma URL, a
+ *  máscara pode ter levado junto parte do que vai ser executado ou para onde os dados vão. */
+function soUmValor(trecho: string): boolean {
+  const semAspas = /^"[^"]*"$|^'[^']*'$/.test(trecho) ? trecho.slice(1, -1) : trecho;
+  const valor = semAspas.replace(/^(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]+/i, "");
+  return /^[\w.~+/=:@%,#-]*$/.test(valor) && !valor.includes("://");
+}
 
 export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unknown, segredos: string[]): TextoDoCartao {
   // Máscara antes do corte: cortar primeiro deixaria metade de um segredo à mostra.
   const oculta = (v: string): string => mascararTexto(v, segredos);
   const curto = (v: string, max: number): string => (v.length > max ? `${v.slice(0, max - 1)}…` : v);
   const pasta = oculta(texto(cwd));
-  const cartao = (titulo: string, comando: string): TextoDoCartao => ({
+  // Fora do comando do Bash, qualquer trecho escondido (no caminho de um arquivo, por exemplo) deixa o cartão incompleto.
+  const cartao = (titulo: string, comando: string, escondeu: boolean): TextoDoCartao => ({
     titulo: curto(umaLinha(oculta(titulo)), TITULO_MAX),
     comando: comando.length > COMANDO_MAX ? `${comando.slice(0, COMANDO_MAX)}… (cortado)` : comando,
     pasta: curto(pasta, PASTA_MAX),
-    completo: comando.length <= COMANDO_MAX && pasta.length <= PASTA_MAX,
+    completo: !escondeu && comando.length <= COMANDO_MAX && pasta.length <= PASTA_MAX && pasta === texto(cwd),
   });
   const i = (typeof toolInput === "object" && !Array.isArray(toolInput) ? toolInput : {}) as Record<string, unknown>;
   if (ferramenta === "Bash" && texto(i.command).trim()) {
     // Vem na frente para nunca cair no corte: aprovar assim libera mais do que o mesmo comando confinado.
-    const alcance = i.dangerouslyDisableSandbox === true ? FORA_DO_SANDBOX : "";
-    return cartao(texto(i.description).trim() || texto(i.command), alcance + oculta(texto(i.command)));
+    const bruto = texto(i.command);
+    const escondeu = trechosOcultos(bruto, segredos).some(([de, ate]) => !soUmValor(bruto.slice(de, ate)));
+    const alcance = (i.dangerouslyDisableSandbox === true ? FORA_DO_SANDBOX : "") + (escondeu ? PARTE_OCULTA : "");
+    return cartao(texto(i.description).trim() || bruto, alcance + oculta(bruto), escondeu);
   }
   if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(ferramenta)) {
     const arquivo = texto(i.file_path) || texto(i.notebook_path) || "(arquivo não informado)";
@@ -48,7 +60,8 @@ export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unkno
       : ferramenta === "NotebookEdit"
         ? `, ${{ delete: "exclui", insert: "insere" }[texto(i.edit_mode)] ?? "troca"} a célula ${curto(umaLinha(oculta(texto(i.cell_id))), 80) || "do início"}`
         : "";
-    return cartao(titulo, oculta(`${titulo} (${detalhe}${modo})`));
+    const comando = `${titulo} (${detalhe}${modo})`;
+    return cartao(titulo, oculta(comando), oculta(comando) !== comando);
   }
   // Das outras ferramentas (as de MCP, por exemplo) não se sabe qual campo guarda um segredo: vão os nomes dos campos e, à
   // vista, só o plano (da ferramenta nativa) e o site da URL, porque o caminho dela também pode ser um segredo (webhook).
@@ -57,7 +70,7 @@ export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unkno
     const url = campo === "url" ? siteDa(texto(v)) : "";
     return `${curto(umaLinha(campo), 80)}: ${url || "(valor não mostrado)"}`;
   });
-  return { ...cartao(ferramenta, oculta([ferramenta, ...linhas].join("\n"))), completo: false };
+  return cartao(ferramenta, oculta([ferramenta, ...linhas].join("\n")), true);
 }
 
 function siteDa(v: string): string {

@@ -71,8 +71,6 @@ export DGCLAW_SENHA_HASH_CMD="$REPO/tests/instalador/senha-hash-falso.sh"
 export GIT_AUTHOR_NAME=teste GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=teste GIT_COMMITTER_EMAIL=t@t
 : >"$DGCLAW_STUB_LOG"
 RAIZ="$DGCLAW_RAIZ"
-ADMIN="$RAIZ/opt/dgclaw/admin"
-BACKUPS="$RAIZ/var/backups/dgclaw"
 INST="$RAIZ/usr/local/bin/dgclaw"      # o dgclaw INSTALADO (link para o app da raiz falsa), nao o do repositorio
 dg() { "$INST" "$@"; }
 AGENTES=(ana caio bia edu)             # comum, em created, com pacote a mao, com rotina padrao editada

@@ -1014,7 +1014,11 @@ function pcDesenha(pedido, abrindo, semPedido) {
     pcEl.appendChild(filho('p', 'pc-texto', AGENTE.nome + ' parou num pedido de permissão que o painel não conseguiu identificar. Você pode negar: ele segue e pode pedir de novo.'));
   } else {
     pcEl.appendChild(filho('p', 'pc-texto', AGENTE.nome + ' quer fazer isto e parou até você decidir:'));
-    pcEl.appendChild(filho('pre', 'pc-pedido', TR.descricaoPedido(pedido)));
+    const cmd = filho('pre', 'pc-pedido', TR.descricaoPedido(pedido));
+    const mais = filho('p', 'pc-mais', 'O pedido continua abaixo. Role a caixa até o fim antes de decidir.');
+    pcEl.appendChild(cmd);
+    pcEl.appendChild(mais);
+    TR.avisaResto(cmd, mais);
     // a mesma linha de comando apaga coisas diferentes conforme a pasta
     if (pedido && pedido.pasta) pcEl.appendChild(filho('p', 'pc-pasta', 'Pasta: ' + pedido.pasta));
   }

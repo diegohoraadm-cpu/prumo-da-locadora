@@ -3041,9 +3041,11 @@ primeiro_backup() {
     [ "$ENSAIO" != 1 ] || return 0
     [ ! -d "$R/var/backups/dgclaw" ] || [ -z "$(find "$R/var/backups/dgclaw" -mindepth 1 -maxdepth 1 -type d -print -quit)" ] || return 0
     passo "Fazendo o primeiro backup"
-    sem_trava_do_programa "$DG_APP/bin/dgclaw" backup >"$DG_LOG/primeiro-backup.log" 2>&1 \
-        && ok "primeiro backup feito (veja: sudo prumo backup listar)" \
-        || aviso "nao consegui fazer o primeiro backup (detalhes em $DG_LOG/primeiro-backup.log). Faca depois: sudo prumo backup"
+    if sem_trava_do_programa "$DG_APP/bin/dgclaw" backup >"$DG_LOG/primeiro-backup.log" 2>&1; then
+        ok "primeiro backup feito (veja: sudo prumo backup listar)"
+    else
+        aviso "nao consegui fazer o primeiro backup (detalhes em $DG_LOG/primeiro-backup.log). Faca depois: sudo prumo backup"
+    fi
 }
 
 # --- main -----------------------------------------------------------------------

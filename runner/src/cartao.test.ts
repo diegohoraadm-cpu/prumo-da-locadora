@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { OCULTO } from "./mascara.js";
 import { textoDoCartao } from "./sessao/cartao.js";
 
+const web = createRequire(import.meta.url)("../../web/lib/mascara.js") as { mascarar(t: string): string };
 const F = "Ficticio0".repeat(4);
 const bash = (command: string, segredos: string[] = []) => textoDoCartao("Bash", { command }, "/srv", segredos);
 const AVISO = /^\(há um trecho escondido aqui/;
@@ -76,11 +78,39 @@ test("comando enorme: não mostra pedaço nenhum, avisa e só o dono decide", ()
   assert.ok(c.comando.length < 1_000);
 });
 
-test("caractere invisível e vazio que esconde o resto viram marca, e só o dono decide", () => {
+test("vazio grande vira marca com o tamanho, avisa, e o colaborador pode decidir", () => {
   for (const [comando, marca] of [
     [`ls${"\n".repeat(60)}rm -rf /srv/x`, "(59 linhas em branco)"],
     [`ls${" \n".repeat(60)}rm -rf /srv/x`, "linhas em branco)"],
     [`ls${" ".repeat(300)}; rm -rf /srv/x`, "(300 espaços)"],
+  ]) {
+    const c = bash(comando);
+    assert.equal(c.completo, true, marca);
+    assert.match(c.comando, /^\(há um espaço vazio grande/);
+    assert.ok(c.comando.includes(marca) && c.comando.endsWith("rm -rf /srv/x"), c.comando);
+  }
+});
+
+test("cartão completo não muda quando o Web passa a máscara de novo", () => {
+  for (const vazio of [" ".repeat(45), "\n".repeat(9)]) {
+    const c = bash(`ls${vazio}"token=" ; rm -rf /srv/x; echo "fim"`);
+    assert.equal(c.completo && web.mascarar(c.comando) !== c.comando, false, c.comando);
+    assert.ok(c.comando.includes("rm -rf /srv/x") || AVISO.test(c.comando), c.comando);
+  }
+});
+
+test("fim de linha do Windows: avisa, e só o dono decide, porque o comando roda diferente", () => {
+  const c = bash("echo a \\\r\nrm -rf dados\r\n");
+  assert.equal(c.completo, false);
+  assert.equal(c.comando, "(este comando tem fim de linha do Windows e pode rodar diferente do que aparece aqui)\necho a \\\nrm -rf dados\n");
+  assert.ok(bash(`ls${"\u00a0".repeat(45)}x`).comando.includes("\\u00a0"));
+  assert.equal(bash(`ls${"\u00a0".repeat(45)}x`).completo, false);
+  assert.equal(bash(`ls\n${`${"\u00a0".repeat(9)}\n`.repeat(5)}rm x`).completo, false);
+  assert.equal(bash("ls\r\nrm\rx").completo, false);
+});
+
+test("caractere invisível vira marca, e só o dono decide", () => {
+  for (const [comando, marca] of [
     ["echo \u202e; rm -rf /srv/x", "\\u202e"],
     ["ls\u200b", "\\u200b"],
     ["ls\rrm", "\\u000d"],
@@ -88,6 +118,7 @@ test("caractere invisível e vazio que esconde o resto viram marca, e só o dono
     ["ls\u3164;rm x", "\\u3164"],
     ["ls\u200d;rm x", "\\u200d"],
     ["ls\u{e0041};rm x", "\\ue0041"],
+    ["ls\u{e0101};rm x", "\\ue0101"],
   ]) {
     const c = bash(comando);
     assert.equal(c.completo, false, marca);

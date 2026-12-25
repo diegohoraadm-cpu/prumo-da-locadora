@@ -25,15 +25,70 @@ const PADROES: RegExp[] = [
   /dgc_[A-Za-z0-9_-]{16,}/g,
   /(?<![A-Za-z0-9_-])(?:(?!eyJ)[A-Za-z0-9_-])*eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g,
 ];
-const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20})[^\r\n]+/gi;
-const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
+const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20}(?:\\\r?\n(?![^\r\n]*Cookie)[ \t]{0,200}(?=\S))?)[^\r\n]+(?:(?<=\S\\)\r?\n(?![^\r\n]*Cookie)[^\r\n]+){0,200}/gi;
+const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}(?:\\\r?\n(?![^\r\n]*Authorization)[ \t]{0,200}(?=\S))?\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}(?:\\\r?\n(?![^\r\n]*Authorization)[ \t]{0,200}(?=\S))?[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n"']+(?:(?<=\S\\)\r?\n(?![^\r\n]*Authorization)[^\r\n"']+){1,200}|[^\r\n]+)/gi;
 // Nome com mais de 200 caracteres conta sempre como segredo: procurar a palavra-chave dentro dele custaria caro.
-// O valor entre aspas vai até a aspa que fecha, mesmo linhas abaixo, ou até o fim do texto.
 const NOME = /(?:(?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]{0,200}|(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{200,})\\{0,8}["']?\s*[=:]\s*/gi;
-const VALOR = /\[segredo oculto\]|(?<barras>\\{1,8})(?<aspa>["'])(?:[^\n]*?(?<!\\)\k<barras>\k<aspa>|[^\n]*)|"(?:[^"\\]+|\\[\s\S])*(?:"|\\?$)|'(?:[^'\\]+|\\[\s\S])*(?:'|\\?$)|[^\s"'&;|]+/giy;
+// Valor sem aspas. Barra no fim da linha emenda a seguinte, como no shell.
+const FIM_VALOR = /[\s"'&;|]/g;
+const ABRE_VALOR = /(\\{0,8})(["'])/y;
 const PALAVRA_ABERTA = /[\s(=,](["'])[^\s"']{0,60}$/;
 
-export const REGRAS: RegExp[] = [...PADROES, COOKIE, AUTORIZACAO, NOME, VALOR];
+export const REGRAS: RegExp[] = [...PADROES, COOKIE, AUTORIZACAO, NOME, FIM_VALOR, ABRE_VALOR];
+
+/** Onde acaba o valor que começa em `inicio`, ou -1 se não há valor. Sem expressão regular que repete: com um valor de vários
+ *  MB ela estoura a pilha. Entre aspas, vai até a aspa que fecha, mesmo linhas abaixo, ou até o fim do texto. */
+function fimDoValor(texto: string, inicio: number): number {
+  ABRE_VALOR.lastIndex = inicio;
+  const abre = ABRE_VALOR.exec(texto);
+  if (!abre) {
+    if (texto.startsWith(OCULTO, inicio)) return inicio + OCULTO.length;
+    let fim = inicio;
+    for (;;) {
+      FIM_VALOR.lastIndex = fim;
+      const ate = FIM_VALOR.exec(texto)?.index ?? texto.length;
+      if (ate === fim) return fim === inicio ? -1 : fim;
+      fim = ate;
+      const quebra = texto.startsWith("\r\n", ate) ? 2 : texto[ate] === "\n" ? 1 : 0;
+      if (!quebra || texto[ate - 1] !== "\\" || ate + quebra >= texto.length || /[\s"'&;|]/.test(texto[ate + quebra])) return fim;
+      fim = ate + quebra;
+    }
+  }
+  const [marca, barras, aspa] = abre;
+  const comeco = inicio + marca.length;
+  if (!barras) {
+    for (let i = comeco; i < texto.length; i++) {
+      if (texto[i] === "\\") i++;
+      else if (texto[i] === aspa) return i + 1;
+    }
+    return texto.length;
+  }
+  // Aspas com barra na frente são JSON dentro de JSON: fecha a aspa com o mesmo número de barras ou, sem ela, o fim da linha.
+  // Linha emendada por barra continua o valor, até 100 delas: o limite mantém o custo proporcional ao tamanho.
+  let linhas = 0;
+  for (let i = comeco; i < texto.length; i++) {
+    if (texto[i] === "\n" && (++linhas > 100 || !/\\\r?$/.test(texto.slice(Math.max(comeco, i - 2), i)))) return i;
+    if (texto[i] !== aspa) continue;
+    const de = i - barras.length;
+    if (de >= comeco && texto.startsWith(barras, de) && texto[de - 1] !== "\\") return i + 1;
+  }
+  return texto.length;
+}
+
+/** Diz que aspa está aberta numa posição, lendo o texto uma vez só (as posições vêm em ordem). `porLinha` recomeça a cada linha. */
+function leitorDeAspas(texto: string, porLinha: boolean) {
+  let i = 0;
+  let aberta = "";
+  return (ate: number): string => {
+    for (; i < ate; i++) {
+      const c = texto[i];
+      if (c === "\\" && aberta !== "'") { i++; continue; }
+      if (c === "\n" && porLinha) aberta = "";
+      else if (aberta ? c === aberta : c === '"' || c === "'") aberta = aberta ? "" : c;
+    }
+    return aberta;
+  };
+}
 
 /** Onde a máscara esconde o texto: [início, fim), em ordem e sem cruzar. Acha todos os trechos no texto original e junta os
  *  que se cruzam: trocar um por vez deixaria o primeiro `[segredo oculto]` quebrar o formato que a regra seguinte procura. */
@@ -47,19 +102,30 @@ export function trechosOcultos(texto: string, conhecidos: Iterable<string>): [nu
   // NOME=valor: acha os nomes primeiro e lê o valor de cada um, então um nome dentro do valor do anterior também conta
   // (`token=x,senha: y`). Nome dentro de um trecho já lido não abre outro: o custo cresce com o tamanho, não com o quadrado.
   let lido = 0;
+  const abertaNoTexto = leitorDeAspas(texto, false);
+  const abertaNaLinha = leitorDeAspas(texto, true);
   for (const m of texto.matchAll(NOME)) {
     const inicio = m.index + m[0].length;
     if (inicio < lido) continue;
-    // `grep "token=" arquivo`: esta aspa fecha a que abriu a palavra, não abre um valor. Só na forma inequívoca; na dúvida, esconde.
+    let duvida = false;
+    // `grep "token=" arquivo`: esta aspa fecha a que abriu a palavra, não abre um valor. Só na forma inequívoca,
+    // com a aspa ainda aberta contando do começo do texto e da linha;
+    // na dúvida, esconde e lê também os nomes de dentro, porque a aspa que fecha o trecho pode ser a que abre outra senha.
     if (/^["'](?:[\s);|&]|$)/.test(texto.slice(inicio, inicio + 2)) && !/["']/.test(m[0])) {
       const abriu = PALAVRA_ABERTA.exec(texto.slice(Math.max(0, m.index - 80), m.index));
-      if (abriu && abriu[1] === texto[inicio]) continue;
+      if (abriu && abriu[1] === texto[inicio]) {
+        if ([abertaNoTexto(m.index), abertaNaLinha(m.index)].every((a) => a === texto[inicio])) continue;
+        duvida = true;
+      }
     }
-    VALOR.lastIndex = inicio;
-    const valor = VALOR.exec(texto);
-    if (!valor) continue;
-    lido = inicio + valor[0].length;
-    trechos.push([inicio, lido]);
+    const ate = fimDoValor(texto, inicio);
+    if (ate < 0) continue;
+    // Valor emendado na linha de baixo: o nome que houver depois da emenda também conta, porque o valor desse pode ir além.
+    // Sem aspas, basta olhar a última linha: as do meio não têm aspa, então nenhum valor de lá vai além deste.
+    const valor = texto.slice(inicio, ate);
+    const quebra = /^["']/.test(valor) ? -1 : /^\\+["']/.test(valor) ? valor.indexOf("\n") : valor.lastIndexOf("\n");
+    lido = duvida ? inicio + 1 : quebra < 0 ? ate : inicio + quebra + 1;
+    trechos.push([inicio, ate]);
   }
   trechos.sort((a, b) => a[0] - b[0]);
   const juntos: [number, number][] = [];

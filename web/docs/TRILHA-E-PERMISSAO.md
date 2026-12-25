@@ -39,7 +39,7 @@ runner; o Web passa a máscara de novo. Um `Bash` pedido fora do sandbox
 começa com a linha `(executar fora do sandbox)`. Só `Bash` mostra o
 conteúdo do pedido. Da mudança em arquivo vão o caminho e o tamanho, sem o texto, que pode trazer uma senha que a máscara não reconhece, e `id` vem
 `null`. Das outras ferramentas (MCP, por exemplo) vão os nomes dos campos, sem os valores, e `id` vem
-`null`: só o dono decide. Vale o mesmo para um comando cortado, para o que depende de uma pasta de trabalho que não foi informada e para aquele em que a máscara escondeu algum trecho (o cartão avisa na primeira linha). O cartão mostra o comando e, embaixo, a pasta. Vale igual para a conversa
+`null`: só o dono decide. Vale o mesmo para um comando cortado, para o que depende de uma pasta de trabalho que não foi informada e para aquele em que a máscara escondeu algum trecho (o cartão avisa na primeira linha). Caractere invisível vira uma marca, fim de linha do Windows ganha um aviso (o shell roda diferente), e os dois também ficam só com o dono. Vazio grande vira uma marca com o tamanho, com aviso, e não muda quem decide. O cartão mostra o comando e, embaixo, a pasta; quando o comando não cabe na caixa, avisa que ele continua. Vale igual para a conversa
 principal e para um subagente.
 
 A conversa mostra o cartão "O agente está esperando a sua permissão" com os botões Aprovar e Negar. Com vários

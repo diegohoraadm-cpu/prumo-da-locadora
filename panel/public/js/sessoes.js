@@ -504,6 +504,18 @@
     }
   }
 
+  /* O comando do pedido e, enquanto houver texto abaixo da parte visível, um aviso de que ele continua. */
+  function comandoDoPedido(texto) {
+    const caixa = el('pre', { class: 'sx-ped-cmd' }, texto);
+    const mais = el('p', { class: 'sx-ped-mais' }, 'O pedido continua abaixo. Role a caixa até o fim antes de decidir.');
+    const confere = () => { mais.hidden = !(caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight > 4); };
+    confere();
+    caixa.addEventListener('scroll', confere, { passive: true });
+    // a caixa só ganha altura depois de entrar na tela
+    if (typeof ResizeObserver === 'function') new ResizeObserver(confere).observe(caixa);
+    return [caixa, mais];
+  }
+
   function caixaPedido(it) {
     const g = grupoDe(it);
     if (g !== 'esperando_voce' && !it.pedido) return null;
@@ -511,7 +523,7 @@
       ? `${it.nome_limpo || it.nome} parou num pedido de permissão que o painel não conseguiu identificar. Você pode negar: ele segue e pode pedir de novo.`
       : it.permissao ? `Quer usar ${it.permissao.ferramenta}:`
         : it.pedido || 'A sessão parou esperando uma permissão ou uma resposta.');
-    const alvo = !it.permissao ? [] : [el('pre', { class: 'sx-ped-cmd' }, it.permissao.comando),
+    const alvo = !it.permissao ? [] : [...comandoDoPedido(it.permissao.comando),
       it.permissao.pasta ? el('p', { class: 'sx-ped-nota' }, `Pasta: ${it.permissao.pasta}`) : null];
     const cab = el('div', { class: 'sx-ped-cab' }, el('b', null, 'Esperando você'),
       ajuda('pedido', modoLocal() ? 'Como decidir o pedido' : 'Por que a decisão não é tomada aqui'));

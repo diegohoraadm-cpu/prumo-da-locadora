@@ -91,6 +91,7 @@ test("barra no fim da linha não deixa o resto do valor à vista", () => {
       `curl -H "Authorization: \\${fim}Bearer ${F}"`, `Authorization: \\${fim}  ${F}`, `Authorization: Basic \\${fim}${F}`, `Authorization: Basic abc\\${fim}${F}`,
       `PASSWORD: \\${fim}password=\\"${F}`, `Authorization: abc\\${fim}Authorization: | \\"${F}`, `Cookie: a;\\${fim}token=Cookie: ${fim}${F}`,
       `Cookie: \\${fim}${fim}Cookie: ${fim}${F}`, `PASSWORD: \\"\\${fim}SENHA='\\${fim}abc${fim}${F}`,
+      `Cookie: \\${fim}${" ".repeat(60)}sid=${F}`, `Authorization: \\${fim}${" ".repeat(60)}${F}`,
       `Cookie: \\${fim}sid=${F}`, `Cookie: sid=abc\\${fim}${F}`,
     ]) {
       const r = mascararTexto(texto, []);

@@ -32,7 +32,7 @@ const INVISIVEIS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u
 const codigo = (c: string): string => `\\u${c.codePointAt(0)!.toString(16).padStart(4, "0")}`;
 /** Mostra o que a tela não mostraria. Num vazio grande, o espaço que não é o comum também: para o shell ele faz parte do nome. */
 const semInvisivel = (v: string): string =>
-  v.replace(/\r\n/g, "\n").replace(INVISIVEIS, codigo).replace(/[^\S\n]{40,}/g, (e) => e.replace(/[^ \t]/g, codigo));
+  v.replace(/\r\n/g, "\n").replace(INVISIVEIS, codigo).replace(/[^\S\n]{40,}|\n(?:[^\S\n]*\n){4,}/g, (e) => e.replace(/[^ \t\n]/g, codigo));
 /** Encurta o vazio que empurraria o resto para fora da área visível. A marca diz o tamanho, então o cartão continua completo. */
 const semVazio = (v: string): string =>
   v

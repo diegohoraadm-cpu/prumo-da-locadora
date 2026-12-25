@@ -105,6 +105,7 @@ test("fim de linha do Windows: avisa, e só o dono decide, porque o comando roda
   assert.equal(c.comando, "(este comando tem fim de linha do Windows e pode rodar diferente do que aparece aqui)\necho a \\\nrm -rf dados\n");
   assert.ok(bash(`ls${"\u00a0".repeat(45)}x`).comando.includes("\\u00a0"));
   assert.equal(bash(`ls${"\u00a0".repeat(45)}x`).completo, false);
+  assert.equal(bash(`ls\n${`${"\u00a0".repeat(9)}\n`.repeat(5)}rm x`).completo, false);
   assert.equal(bash("ls\r\nrm\rx").completo, false);
 });
 

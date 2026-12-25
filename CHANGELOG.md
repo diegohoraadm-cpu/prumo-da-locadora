@@ -5,6 +5,16 @@ Todas as mudanças importantes do Prumo da Locadora ficam neste arquivo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota o
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.1.3] - 2026-12-25 (Prumo da Locadora)
+
+- **O pedido de permissão avisa quando continua.** Se o comando não cabe na caixa, aparece um aviso para rolar até o fim antes de decidir, na conversa e em Sessões.
+- **Menos pedidos presos com o dono.** Um comando com fim de linha do Windows ou com um espaço grande no meio não trava mais o colaborador. O cartão marca o espaço e diz o tamanho dele. Caractere invisível continua só com o dono.
+- **Senhas mais protegidas na conversa e no pedido de permissão.** Senha quebrada em duas linhas, ou escrita entre aspas emendadas, podia aparecer; agora sai escondida. E um texto de vários megabytes não atrapalha mais essa proteção.
+
+### Como atualizar (1.1.3)
+
+Peça ao Admin, no chat: "atualiza o Prumo da Locadora". Assistentes, conversas, memória, cofre e configurações ficam como estão.
+
 ## [1.1.2] - 2026-12-24 (Prumo da Locadora)
 
 Base do original: 34e6076 (1.2.5).

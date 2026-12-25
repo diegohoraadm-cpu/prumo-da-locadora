@@ -76,11 +76,27 @@ test("comando enorme: não mostra pedaço nenhum, avisa e só o dono decide", ()
   assert.ok(c.comando.length < 1_000);
 });
 
-test("caractere invisível e vazio que esconde o resto viram marca, e só o dono decide", () => {
+test("vazio grande vira marca com o tamanho, avisa, e o colaborador pode decidir", () => {
   for (const [comando, marca] of [
     [`ls${"\n".repeat(60)}rm -rf /srv/x`, "(59 linhas em branco)"],
     [`ls${" \n".repeat(60)}rm -rf /srv/x`, "linhas em branco)"],
     [`ls${" ".repeat(300)}; rm -rf /srv/x`, "(300 espaços)"],
+  ]) {
+    const c = bash(comando);
+    assert.equal(c.completo, true, marca);
+    assert.match(c.comando, /^\(há um espaço vazio grande/);
+    assert.ok(c.comando.includes(marca) && c.comando.endsWith("rm -rf /srv/x"), c.comando);
+  }
+});
+
+test("fim de linha do Windows não avisa nem trava o colaborador", () => {
+  const c = bash("cd /srv\r\nls\r\n");
+  assert.deepEqual([c.comando, c.completo], ["cd /srv\nls\n", true]);
+  assert.equal(bash("ls\r\nrm\rx").completo, false);
+});
+
+test("caractere invisível vira marca, e só o dono decide", () => {
+  for (const [comando, marca] of [
     ["echo \u202e; rm -rf /srv/x", "\\u202e"],
     ["ls\u200b", "\\u200b"],
     ["ls\rrm", "\\u000d"],
@@ -88,6 +104,7 @@ test("caractere invisível e vazio que esconde o resto viram marca, e só o dono
     ["ls\u3164;rm x", "\\u3164"],
     ["ls\u200d;rm x", "\\u200d"],
     ["ls\u{e0041};rm x", "\\ue0041"],
+    ["ls\u{e0101};rm x", "\\ue0101"],
   ]) {
     const c = bash(comando);
     assert.equal(c.completo, false, marca);

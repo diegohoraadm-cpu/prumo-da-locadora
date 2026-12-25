@@ -59,5 +59,14 @@
     return p.ferramenta + ': ' + (p.comando || p.titulo);
   }
 
-  return { agrupa, rotuloGrupo, textoFila, esperaFila, descricaoPedido, ehTrilha };
+  /** Mostra `aviso` enquanto houver texto abaixo da parte visível de `caixa`. */
+  function avisaResto(caixa, aviso) {
+    const confere = () => { aviso.hidden = !(caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight > 4); };
+    confere();
+    caixa.addEventListener('scroll', confere, { passive: true });
+    // a caixa ganha altura depois de entrar na tela, e muda quando a janela muda
+    if (typeof ResizeObserver === 'function') new ResizeObserver(confere).observe(caixa);
+  }
+
+  return { agrupa, rotuloGrupo, textoFila, esperaFila, descricaoPedido, avisaResto, ehTrilha };
 });

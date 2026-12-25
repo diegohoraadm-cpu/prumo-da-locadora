@@ -42,19 +42,63 @@ const PADROES_DADOS = [
 // Começa na palavra-chave (sem \w* antes dela): o prefixo do nome continua no texto e o custo deixa de crescer com o tamanho da linha.
 // Aspas com barra na frente são JSON dentro de JSON: o valor vai até a aspa com o mesmo número de barras ou, sem ela, até o fim da linha.
 // Cabeçalho Cookie/Set-Cookie, também como chave de JSON (`"Cookie": "..."`): o nome fica, o valor inteiro (vários pares separados por ';') sai escondido.
-const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20})[^\r\n]+/gi;
+const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20}(?:\\\r?\n(?![^\r\n]*Cookie)\s{0,20})?)[^\r\n]+(?:(?<=\S\\)\r?\n(?![^\r\n]*Cookie)[^\r\n]+)*/gi;
 
 // Authorization e Proxy-Authorization: o esquema e a credencial saem juntos. Esquema desconhecido ou valor em várias
 // partes (Digest, por exemplo) esconde o resto da linha.
-const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
+const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n"']+(?:(?<=\S\\)\r?\n(?![^\r\n]*Authorization)[^\r\n"']+)+|[^\r\n]+)/gi;
 
 // Nome com mais de 200 caracteres conta sempre como segredo: procurar a palavra-chave dentro dele custaria caro.
-// O valor entre aspas vai até a aspa que fecha, mesmo linhas abaixo, ou até o fim do texto.
 const NOME = /(?:(?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]{0,200}|(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{200,})\\{0,8}["']?\s*[=:]\s*/gi;
-const VALOR = /\[segredo oculto\]|(?<barras>\\{1,8})(?<aspa>["'])(?:[^\n]*?(?<!\\)\k<barras>\k<aspa>|[^\n]*)|"(?:[^"\\]+|\\[\s\S])*(?:"|\\?$)|'(?:[^'\\]+|\\[\s\S])*(?:'|\\?$)|[^\s"'&;|]+/giy;
+// Valor sem aspas. Barra no fim da linha emenda a seguinte, como no shell.
+const VALOR = /\[segredo oculto\]|[^\s"'&;|]+(?:(?<=\\)\r?\n[^\s"'&;|]+)*/gy;
+const ABRE_VALOR = /(\\{0,8})(["'])/y;
 const PALAVRA_ABERTA = /[\s(=,](["'])[^\s"']{0,60}$/;
 
 const COM_NOME = new Set([COOKIE, AUTORIZACAO]); // o nome fica no grupo 1, à vista
+
+/** Onde acaba o valor que começa em `inicio`, ou -1 se não há valor. Entre aspas é lido letra por letra: com expressão regular, um
+ *  valor de vários MB estoura a pilha. Vai até a aspa que fecha, mesmo linhas abaixo, ou até o fim do texto. */
+function fimDoValor(texto, inicio) {
+  ABRE_VALOR.lastIndex = inicio;
+  const abre = ABRE_VALOR.exec(texto);
+  if (!abre) {
+    VALOR.lastIndex = inicio;
+    return VALOR.test(texto) ? VALOR.lastIndex : -1;
+  }
+  const [marca, barras, aspa] = abre;
+  const comeco = inicio + marca.length;
+  if (!barras) {
+    for (let i = comeco; i < texto.length; i++) {
+      if (texto[i] === '\\') i++;
+      else if (texto[i] === aspa) return i + 1;
+    }
+    return texto.length;
+  }
+  // Aspas com barra na frente são JSON dentro de JSON: fecha a aspa com o mesmo número de barras ou, sem ela, o fim da linha.
+  for (let i = comeco; i < texto.length; i++) {
+    if (texto[i] === '\n' && !/\\\r?$/.test(texto.slice(Math.max(comeco, i - 2), i))) return i;
+    if (texto[i] !== aspa) continue;
+    const de = i - barras.length;
+    if (de >= comeco && texto.startsWith(barras, de) && texto[de - 1] !== '\\') return i + 1;
+  }
+  return texto.length;
+}
+
+/** Diz que aspa está aberta numa posição, lendo o texto uma vez só (as posições vêm em ordem). `porLinha` recomeça a cada linha. */
+function leitorDeAspas(texto, porLinha) {
+  let i = 0;
+  let aberta = '';
+  return (ate) => {
+    for (; i < ate; i++) {
+      const c = texto[i];
+      if (c === '\\' && aberta !== "'") { i++; continue; }
+      if (c === '\n' && porLinha) aberta = '';
+      else if (aberta ? c === aberta : c === '"' || c === "'") aberta = aberta ? '' : c;
+    }
+    return aberta;
+  };
+}
 
 /** Acha todos os trechos no texto original, junta os que se cruzam e só então troca, igual a runner/src/mascara-texto.ts: trocar
  *  uma regra por vez deixaria o primeiro `[segredo oculto]` quebrar o formato que a regra seguinte procura. */
@@ -68,19 +112,23 @@ function mascarar(texto) {
   // NOME=valor: acha os nomes primeiro e lê o valor de cada um, então um nome dentro do valor do anterior também conta
   // (`token=x,senha: y`). Nome dentro de um trecho já lido não abre outro: o custo cresce com o tamanho, não com o quadrado.
   let lido = 0;
+  const abertaNoTexto = leitorDeAspas(t, false);
+  const abertaNaLinha = leitorDeAspas(t, true);
   for (const m of t.matchAll(NOME)) {
     const inicio = m.index + m[0].length;
     if (inicio < lido) continue;
-    // `grep "token=" arquivo`: esta aspa fecha a que abriu a palavra, não abre um valor. Só na forma inequívoca; na dúvida, esconde.
+    // `grep "token=" arquivo`: esta aspa fecha a que abriu a palavra, não abre um valor. Só na forma inequívoca,
+    // com a aspa ainda aberta contando do começo do texto e da linha; na dúvida, esconde.
     if (/^["'](?:[\s);|&]|$)/.test(t.slice(inicio, inicio + 2)) && !/["']/.test(m[0])) {
       const abriu = PALAVRA_ABERTA.exec(t.slice(Math.max(0, m.index - 80), m.index));
-      if (abriu && abriu[1] === t[inicio]) continue;
+      if (abriu && [abriu[1], abertaNoTexto(m.index), abertaNaLinha(m.index)].every((a) => a === t[inicio])) continue;
     }
-    VALOR.lastIndex = inicio;
-    const valor = VALOR.exec(t);
-    if (!valor) continue;
-    lido = inicio + valor[0].length;
-    trechos.push([inicio, lido]);
+    const ate = fimDoValor(t, inicio);
+    if (ate < 0) continue;
+    // Valor emendado na linha de baixo: o nome que houver na última linha dele também conta, porque o valor desse pode ir além.
+    const quebra = /["']/.test(t[inicio]) ? -1 : t.slice(inicio, ate).lastIndexOf('\n');
+    lido = quebra < 0 ? ate : inicio + quebra + 1;
+    trechos.push([inicio, ate]);
   }
   trechos.sort((a, b) => a[0] - b[0]);
   let r = '';
@@ -100,6 +148,6 @@ function mascararDados(texto) {
 }
 
 // O runner aplica as mesmas regras ao cartão de permissão (runner/src/mascara-texto.ts), e um teste de lá compara as listas.
-const REGRAS = [...PADROES, COOKIE, AUTORIZACAO, NOME, VALOR];
+const REGRAS = [...PADROES, COOKIE, AUTORIZACAO, NOME, VALOR, ABRE_VALOR];
 
 module.exports = { mascarar, mascararDados, OCULTO, REGRAS };

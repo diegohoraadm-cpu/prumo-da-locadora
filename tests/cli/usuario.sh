@@ -42,7 +42,9 @@ export DGCLAW_SENHA_HASH_CMD="cat >/dev/null; echo 'scrypt\$novo\$novo'"
 printf '%s\n' "uma senha bem grande" | dgclaw senha trocar >"$TMP/o.txt" 2>"$TMP/e.txt"
 igual "sai 1" "1" "$?"
 afirma "diz para rodar o instalador" grep -q 'rode o instalador de novo' "$TMP/e.txt"
+# shellcheck disable=SC2016 # o $ faz parte do texto procurado
 afirma "a senha antiga continua" grep -q 'scrypt\$velho\$velho' "$ETC/web.env"
+# shellcheck disable=SC2016
 nega "a senha nova nao foi gravada" grep -q 'scrypt\$novo' "$ETC/web.env"
 unset DGCLAW_SENHA_HASH_CMD
 printf "DGCLAW_PANEL_USER=dono\nDGCLAW_PANEL_PASSWORD_HASH='scrypt\$velho\$velho'\n" >"$ETC/web.env"

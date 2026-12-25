@@ -16,7 +16,8 @@ const PASTA_MAX = 500;
 const PARTE_OCULTA = "(há um trecho escondido aqui, por parecer senha ou chave. Se você não sabe o que é, negue e peça ao agente para explicar ou refazer sem ele)\n";
 const GRANDE_DEMAIS = "(texto grande demais para mostrar aqui)";
 const TEXTO_MAX = 64_000;
-const DISFARCE = "(há caracteres invisíveis ou um espaço vazio grande neste pedido, trocados aqui por uma marca. Leia até o fim)\n";
+const DISFARCE = "(há caracteres invisíveis neste pedido, trocados aqui por uma marca. Leia até o fim)\n";
+const VAZIO = "(há um espaço vazio grande neste pedido, trocado aqui por uma marca. Leia até o fim)\n";
 const SEM_PASTA = "(a pasta de trabalho não foi informada: este pedido pode mexer em outro lugar)\n";
 const FORA_DO_SANDBOX = "(executar fora do sandbox)\n";
 
@@ -25,15 +26,17 @@ const umaLinha = (v: string): string => v.replace(/\s+/g, " ").trim();
 
 // Controle, direção do texto, largura zero e letras vazias (o que junta partes de um emoji pode): não aparecem na tela ou mostram o comando em outra ordem.
 // eslint-disable-next-line no-control-regex
-const INVISIVEIS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u180b-\u180e\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u2069\u2800\u3164\ufeff\uffa0\u{e0000}-\u{e007f}]|\u200d(?!\p{Extended_Pictographic})/gu;
+const INVISIVEIS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u180b-\u180e\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u2069\u2800\u3164\ufeff\uffa0\u{e0000}-\u{e01ef}]|\u200d(?!\p{Extended_Pictographic})/gu;
 
-/** Mostra o que a tela não mostraria: caractere invisível, e vazio que empurra o resto para fora da área visível. */
-function semDisfarce(v: string): string {
-  return v
-    .replace(INVISIVEIS, (c) => `\\u${c.codePointAt(0)!.toString(16).padStart(4, "0")}`)
+/** Mostra o que a tela não mostraria. O fim de linha do Windows vira o comum: não esconde nada. */
+const semInvisivel = (v: string): string =>
+  v.replace(/\r\n/g, "\n").replace(INVISIVEIS, (c) => `\\u${c.codePointAt(0)!.toString(16).padStart(4, "0")}`);
+/** Encurta o vazio que empurraria o resto para fora da área visível. A marca diz o tamanho, então o cartão continua completo. */
+const semVazio = (v: string): string =>
+  v
     .replace(/\n(?:[^\S\n]*\n){4,}/g, (e) => `\n(${e.split("\n").length - 2} linhas em branco)\n`)
     .replace(/[^\S\n]{40,}/g, (e) => `(${e.length} espaços)`);
-}
+const semDisfarce = (v: string): string => semVazio(semInvisivel(v));
 
 export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unknown, segredos: string[]): TextoDoCartao {
   // Máscara antes do corte: cortar primeiro deixaria metade de um segredo à mostra.
@@ -48,10 +51,11 @@ export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unkno
   const cartao = (titulo: string, bruto: string, alcance = "", dependeDaPasta = true): TextoDoCartao => {
     const semPasta = dependeDaPasta && !temPasta;
     const mascarado = oculta(bruto);
-    const visivel = semDisfarce(mascarado);
-    const disfarce = visivel !== mascarado;
+    const legivel = semInvisivel(mascarado);
+    const disfarce = legivel !== mascarado.replace(/\r\n/g, "\n");
+    const visivel = semVazio(legivel);
     const escondeu = mascarado !== bruto || pasta !== texto(cwd);
-    const comando = (semPasta ? SEM_PASTA : "") + alcance + (escondeu ? PARTE_OCULTA : "") + (disfarce ? DISFARCE : "") + visivel;
+    const comando = (semPasta ? SEM_PASTA : "") + alcance + (escondeu ? PARTE_OCULTA : "") + (disfarce ? DISFARCE : "") + (visivel !== legivel ? VAZIO : "") + visivel;
     return {
       titulo: curto(umaLinha(semDisfarce(oculta(titulo))), TITULO_MAX),
       comando: comando.length > COMANDO_MAX ? `${comando.slice(0, COMANDO_MAX)}… (cortado)` : comando,

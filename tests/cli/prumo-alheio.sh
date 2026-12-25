@@ -3,7 +3,7 @@
 # sem `prumo` no PATH, com o nosso atalho e com um `prumo` de outro programa.
 set -uo pipefail
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=_comum.sh
+# shellcheck source=tests/cli/_comum.sh
 . "$AQUI/_comum.sh"
 preparar
 

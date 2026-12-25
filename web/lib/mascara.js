@@ -42,29 +42,38 @@ const PADROES_DADOS = [
 // Começa na palavra-chave (sem \w* antes dela): o prefixo do nome continua no texto e o custo deixa de crescer com o tamanho da linha.
 // Aspas com barra na frente são JSON dentro de JSON: o valor vai até a aspa com o mesmo número de barras ou, sem ela, até o fim da linha.
 // Cabeçalho Cookie/Set-Cookie, também como chave de JSON (`"Cookie": "..."`): o nome fica, o valor inteiro (vários pares separados por ';') sai escondido.
-const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20}(?:\\\r?\n(?![^\r\n]*Cookie)\s{0,20})?)[^\r\n]+(?:(?<=\S\\)\r?\n(?![^\r\n]*Cookie)[^\r\n]+)*/gi;
+const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20}(?:\\\r?\n(?![^\r\n]*Cookie)\s{0,20})?)[^\r\n]+(?:(?<=\S\\)\r?\n(?![^\r\n]*Cookie)[^\r\n]+){0,200}/gi;
 
 // Authorization e Proxy-Authorization: o esquema e a credencial saem juntos. Esquema desconhecido ou valor em várias
 // partes (Digest, por exemplo) esconde o resto da linha.
-const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n"']+(?:(?<=\S\\)\r?\n(?![^\r\n]*Authorization)[^\r\n"']+)+|[^\r\n]+)/gi;
+const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n"']+(?:(?<=\S\\)\r?\n(?![^\r\n]*Authorization)[^\r\n"']+){1,200}|[^\r\n]+)/gi;
 
 // Nome com mais de 200 caracteres conta sempre como segredo: procurar a palavra-chave dentro dele custaria caro.
 const NOME = /(?:(?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]{0,200}|(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{200,})\\{0,8}["']?\s*[=:]\s*/gi;
 // Valor sem aspas. Barra no fim da linha emenda a seguinte, como no shell.
-const VALOR = /\[segredo oculto\]|[^\s"'&;|]+(?:(?<=\\)\r?\n[^\s"'&;|]+)*/gy;
+const FIM_VALOR = /[\s"'&;|]/g;
 const ABRE_VALOR = /(\\{0,8})(["'])/y;
 const PALAVRA_ABERTA = /[\s(=,](["'])[^\s"']{0,60}$/;
 
 const COM_NOME = new Set([COOKIE, AUTORIZACAO]); // o nome fica no grupo 1, à vista
 
-/** Onde acaba o valor que começa em `inicio`, ou -1 se não há valor. Entre aspas é lido letra por letra: com expressão regular, um
- *  valor de vários MB estoura a pilha. Vai até a aspa que fecha, mesmo linhas abaixo, ou até o fim do texto. */
+/** Onde acaba o valor que começa em `inicio`, ou -1 se não há valor. Sem expressão regular que repete: com um valor de vários
+ *  MB ela estoura a pilha. Entre aspas, vai até a aspa que fecha, mesmo linhas abaixo, ou até o fim do texto. */
 function fimDoValor(texto, inicio) {
   ABRE_VALOR.lastIndex = inicio;
   const abre = ABRE_VALOR.exec(texto);
   if (!abre) {
-    VALOR.lastIndex = inicio;
-    return VALOR.test(texto) ? VALOR.lastIndex : -1;
+    if (texto.startsWith(OCULTO, inicio)) return inicio + OCULTO.length;
+    let fim = inicio;
+    for (;;) {
+      FIM_VALOR.lastIndex = fim;
+      const ate = FIM_VALOR.exec(texto)?.index ?? texto.length;
+      if (ate === fim) return fim === inicio ? -1 : fim;
+      fim = ate;
+      const quebra = texto.startsWith('\r\n', ate) ? 2 : texto[ate] === '\n' ? 1 : 0;
+      if (!quebra || texto[ate - 1] !== '\\' || ate + quebra >= texto.length || /[\s"'&;|]/.test(texto[ate + quebra])) return fim;
+      fim = ate + quebra;
+    }
   }
   const [marca, barras, aspa] = abre;
   const comeco = inicio + marca.length;
@@ -117,17 +126,22 @@ function mascarar(texto) {
   for (const m of t.matchAll(NOME)) {
     const inicio = m.index + m[0].length;
     if (inicio < lido) continue;
+    let duvida = false;
     // `grep "token=" arquivo`: esta aspa fecha a que abriu a palavra, não abre um valor. Só na forma inequívoca,
-    // com a aspa ainda aberta contando do começo do texto e da linha; na dúvida, esconde.
+    // com a aspa ainda aberta contando do começo do texto e da linha;
+    // na dúvida, esconde e lê também os nomes de dentro, porque a aspa que fecha o trecho pode ser a que abre outra senha.
     if (/^["'](?:[\s);|&]|$)/.test(t.slice(inicio, inicio + 2)) && !/["']/.test(m[0])) {
       const abriu = PALAVRA_ABERTA.exec(t.slice(Math.max(0, m.index - 80), m.index));
-      if (abriu && [abriu[1], abertaNoTexto(m.index), abertaNaLinha(m.index)].every((a) => a === t[inicio])) continue;
+      if (abriu && abriu[1] === t[inicio]) {
+        if ([abertaNoTexto(m.index), abertaNaLinha(m.index)].every((a) => a === t[inicio])) continue;
+        duvida = true;
+      }
     }
     const ate = fimDoValor(t, inicio);
     if (ate < 0) continue;
     // Valor emendado na linha de baixo: o nome que houver na última linha dele também conta, porque o valor desse pode ir além.
     const quebra = /["']/.test(t[inicio]) ? -1 : t.slice(inicio, ate).lastIndexOf('\n');
-    lido = quebra < 0 ? ate : inicio + quebra + 1;
+    lido = duvida ? inicio + 1 : quebra < 0 ? ate : inicio + quebra + 1;
     trechos.push([inicio, ate]);
   }
   trechos.sort((a, b) => a[0] - b[0]);
@@ -148,6 +162,6 @@ function mascararDados(texto) {
 }
 
 // O runner aplica as mesmas regras ao cartão de permissão (runner/src/mascara-texto.ts), e um teste de lá compara as listas.
-const REGRAS = [...PADROES, COOKIE, AUTORIZACAO, NOME, VALOR, ABRE_VALOR];
+const REGRAS = [...PADROES, COOKIE, AUTORIZACAO, NOME, FIM_VALOR, ABRE_VALOR];
 
 module.exports = { mascarar, mascararDados, OCULTO, REGRAS };

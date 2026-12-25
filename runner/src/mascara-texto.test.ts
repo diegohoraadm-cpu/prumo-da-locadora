@@ -70,12 +70,15 @@ test("aspa que fecha a palavra não esconde o resto do comando; na dúvida, esco
     assert.equal(web.mascarar(texto), texto);
   }
   for (const texto of [`curl -d "token="${F}`, `echo don't; PASSWORD='${F} ${F}'`, `x "a token="${F} b"`, `"token": " ${F}"`, `token=" ${F}"`, `echo " token=" ${F}"`,
-    `echo "usuario "password=" ${F}"`, `ssh h "mysql "password=" ${F}"`, `echo "a\nb "password=" ${F}"`]) {
+    `echo "usuario "password=" ${F}"`, `ssh h "mysql "password=" ${F}"`, `echo "a\nb "password=" ${F}"`,
+    `# don't\ngrep "token=" f; mysql --password="${F} ${F}"`, `Não use a senha d'água. Rode: grep "token=" .env && PGPASSWORD="${F} ${F}" psql`,
+    `echo ok # it's\ngrep 'token=' f\nexport SENHA='${F} ${F}'`]) {
     const r = mascararTexto(texto, []);
     assert.equal(r.includes("Ficticio0"), false, r);
     assert.equal(web.mascarar(texto), r);
   }
   assert.ok(web.mascarar(`password="${"linha\n".repeat(3_000_000)}`).length < 100, "texto gigante não estoura a pilha");
+  for (const [abre, corpo] of [['password=', 'x\\\n'], ['Cookie: ', 'x\\\n'], ['password=', 'xxx']]) web.mascarar(abre + corpo.repeat(6_000_000));
   for (const [abre, corpo] of [['password="', '\\"x'], ["password='", '\\"x'], ['password=\\"', '\\\\\\"x']]) {
     assert.ok(web.mascarar(abre + corpo.repeat(3_000_000)).length < 100, abre);
   }

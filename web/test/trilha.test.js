@@ -290,3 +290,16 @@ test('atividade: esperando permissão traz o comando pendente do transcript', as
     assert.equal(a.detalhe, 'Bash: Grava a config');
   } finally { await s.fechar(); }
 });
+
+test('cartão de permissão: avisa enquanto houver pedido abaixo da parte visível', () => {
+  let aoRolar = null;
+  const caixa = { scrollHeight: 600, clientHeight: 200, scrollTop: 0, addEventListener: (_, f) => { aoRolar = f; } };
+  const aviso = { hidden: true };
+  TR.avisaResto(caixa, aviso);
+  assert.equal(aviso.hidden, false);
+  caixa.scrollTop = 400; aoRolar();
+  assert.equal(aviso.hidden, true);
+  const curto = { hidden: false };
+  TR.avisaResto({ scrollHeight: 40, clientHeight: 40, scrollTop: 0, addEventListener() {} }, curto);
+  assert.equal(curto.hidden, true);
+});

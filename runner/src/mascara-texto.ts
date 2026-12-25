@@ -25,25 +25,34 @@ const PADROES: RegExp[] = [
   /dgc_[A-Za-z0-9_-]{16,}/g,
   /(?<![A-Za-z0-9_-])(?:(?!eyJ)[A-Za-z0-9_-])*eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g,
 ];
-const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20}(?:\\\r?\n(?![^\r\n]*Cookie)\s{0,20})?)[^\r\n]+(?:(?<=\S\\)\r?\n(?![^\r\n]*Cookie)[^\r\n]+)*/gi;
-const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n"']+(?:(?<=\S\\)\r?\n(?![^\r\n]*Authorization)[^\r\n"']+)+|[^\r\n]+)/gi;
+const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20}(?:\\\r?\n(?![^\r\n]*Cookie)\s{0,20})?)[^\r\n]+(?:(?<=\S\\)\r?\n(?![^\r\n]*Cookie)[^\r\n]+){0,200}/gi;
+const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n"']+(?:(?<=\S\\)\r?\n(?![^\r\n]*Authorization)[^\r\n"']+){1,200}|[^\r\n]+)/gi;
 // Nome com mais de 200 caracteres conta sempre como segredo: procurar a palavra-chave dentro dele custaria caro.
 const NOME = /(?:(?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]{0,200}|(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{200,})\\{0,8}["']?\s*[=:]\s*/gi;
 // Valor sem aspas. Barra no fim da linha emenda a seguinte, como no shell.
-const VALOR = /\[segredo oculto\]|[^\s"'&;|]+(?:(?<=\\)\r?\n[^\s"'&;|]+)*/gy;
+const FIM_VALOR = /[\s"'&;|]/g;
 const ABRE_VALOR = /(\\{0,8})(["'])/y;
 const PALAVRA_ABERTA = /[\s(=,](["'])[^\s"']{0,60}$/;
 
-export const REGRAS: RegExp[] = [...PADROES, COOKIE, AUTORIZACAO, NOME, VALOR, ABRE_VALOR];
+export const REGRAS: RegExp[] = [...PADROES, COOKIE, AUTORIZACAO, NOME, FIM_VALOR, ABRE_VALOR];
 
-/** Onde acaba o valor que começa em `inicio`, ou -1 se não há valor. Entre aspas é lido letra por letra: com expressão regular, um
- *  valor de vários MB estoura a pilha. Vai até a aspa que fecha, mesmo linhas abaixo, ou até o fim do texto. */
+/** Onde acaba o valor que começa em `inicio`, ou -1 se não há valor. Sem expressão regular que repete: com um valor de vários
+ *  MB ela estoura a pilha. Entre aspas, vai até a aspa que fecha, mesmo linhas abaixo, ou até o fim do texto. */
 function fimDoValor(texto: string, inicio: number): number {
   ABRE_VALOR.lastIndex = inicio;
   const abre = ABRE_VALOR.exec(texto);
   if (!abre) {
-    VALOR.lastIndex = inicio;
-    return VALOR.test(texto) ? VALOR.lastIndex : -1;
+    if (texto.startsWith(OCULTO, inicio)) return inicio + OCULTO.length;
+    let fim = inicio;
+    for (;;) {
+      FIM_VALOR.lastIndex = fim;
+      const ate = FIM_VALOR.exec(texto)?.index ?? texto.length;
+      if (ate === fim) return fim === inicio ? -1 : fim;
+      fim = ate;
+      const quebra = texto.startsWith("\r\n", ate) ? 2 : texto[ate] === "\n" ? 1 : 0;
+      if (!quebra || texto[ate - 1] !== "\\" || ate + quebra >= texto.length || /[\s"'&;|]/.test(texto[ate + quebra])) return fim;
+      fim = ate + quebra;
+    }
   }
   const [marca, barras, aspa] = abre;
   const comeco = inicio + marca.length;
@@ -96,17 +105,22 @@ export function trechosOcultos(texto: string, conhecidos: Iterable<string>): [nu
   for (const m of texto.matchAll(NOME)) {
     const inicio = m.index + m[0].length;
     if (inicio < lido) continue;
+    let duvida = false;
     // `grep "token=" arquivo`: esta aspa fecha a que abriu a palavra, não abre um valor. Só na forma inequívoca,
-    // com a aspa ainda aberta contando do começo do texto e da linha; na dúvida, esconde.
+    // com a aspa ainda aberta contando do começo do texto e da linha;
+    // na dúvida, esconde e lê também os nomes de dentro, porque a aspa que fecha o trecho pode ser a que abre outra senha.
     if (/^["'](?:[\s);|&]|$)/.test(texto.slice(inicio, inicio + 2)) && !/["']/.test(m[0])) {
       const abriu = PALAVRA_ABERTA.exec(texto.slice(Math.max(0, m.index - 80), m.index));
-      if (abriu && [abriu[1], abertaNoTexto(m.index), abertaNaLinha(m.index)].every((a) => a === texto[inicio])) continue;
+      if (abriu && abriu[1] === texto[inicio]) {
+        if ([abertaNoTexto(m.index), abertaNaLinha(m.index)].every((a) => a === texto[inicio])) continue;
+        duvida = true;
+      }
     }
     const ate = fimDoValor(texto, inicio);
     if (ate < 0) continue;
     // Valor emendado na linha de baixo: o nome que houver na última linha dele também conta, porque o valor desse pode ir além.
     const quebra = /["']/.test(texto[inicio]) ? -1 : texto.slice(inicio, ate).lastIndexOf("\n");
-    lido = quebra < 0 ? ate : inicio + quebra + 1;
+    lido = duvida ? inicio + 1 : quebra < 0 ? ate : inicio + quebra + 1;
     trechos.push([inicio, ate]);
   }
   trechos.sort((a, b) => a[0] - b[0]);

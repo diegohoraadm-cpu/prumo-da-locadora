@@ -17,6 +17,7 @@ const PARTE_OCULTA = "(há um trecho escondido aqui, por parecer senha ou chave.
 const GRANDE_DEMAIS = "(texto grande demais para mostrar aqui)";
 const TEXTO_MAX = 64_000;
 const DISFARCE = "(há caracteres invisíveis neste pedido, trocados aqui por uma marca. Leia até o fim)\n";
+const WINDOWS = "(este comando tem fim de linha do Windows e pode rodar diferente do que aparece aqui)\n";
 const VAZIO = "(há um espaço vazio grande neste pedido, trocado aqui por uma marca. Leia até o fim)\n";
 const SEM_PASTA = "(a pasta de trabalho não foi informada: este pedido pode mexer em outro lugar)\n";
 const FORA_DO_SANDBOX = "(executar fora do sandbox)\n";
@@ -28,14 +29,15 @@ const umaLinha = (v: string): string => v.replace(/\s+/g, " ").trim();
 // eslint-disable-next-line no-control-regex
 const INVISIVEIS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u180b-\u180e\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u2069\u2800\u3164\ufeff\uffa0\u{e0000}-\u{e01ef}]|\u200d(?!\p{Extended_Pictographic})/gu;
 
-/** Mostra o que a tela não mostraria. O fim de linha do Windows vira o comum: não esconde nada. */
+const codigo = (c: string): string => `\\u${c.codePointAt(0)!.toString(16).padStart(4, "0")}`;
+/** Mostra o que a tela não mostraria. Num vazio grande, o espaço que não é o comum também: para o shell ele faz parte do nome. */
 const semInvisivel = (v: string): string =>
-  v.replace(/\r\n/g, "\n").replace(INVISIVEIS, (c) => `\\u${c.codePointAt(0)!.toString(16).padStart(4, "0")}`);
+  v.replace(/\r\n/g, "\n").replace(INVISIVEIS, codigo).replace(/[^\S\n]{40,}/g, (e) => e.replace(/[^ \t]/g, codigo));
 /** Encurta o vazio que empurraria o resto para fora da área visível. A marca diz o tamanho, então o cartão continua completo. */
 const semVazio = (v: string): string =>
   v
     .replace(/\n(?:[^\S\n]*\n){4,}/g, (e) => `\n(${e.split("\n").length - 2} linhas em branco)\n`)
-    .replace(/[^\S\n]{40,}/g, (e) => `(${e.length} espaços)`);
+    .replace(/[^\S\n]{40,}/g, (e) => ` (${e.length} espaços) `);
 const semDisfarce = (v: string): string => semVazio(semInvisivel(v));
 
 export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unknown, segredos: string[]): TextoDoCartao {
@@ -54,13 +56,19 @@ export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unkno
     const legivel = semInvisivel(mascarado);
     const disfarce = legivel !== mascarado.replace(/\r\n/g, "\n");
     const visivel = semVazio(legivel);
-    const escondeu = mascarado !== bruto || pasta !== texto(cwd);
-    const comando = (semPasta ? SEM_PASTA : "") + alcance + (escondeu ? PARTE_OCULTA : "") + (disfarce ? DISFARCE : "") + (visivel !== legivel ? VAZIO : "") + visivel;
+    // O `\r` muda o que o shell roda: `\` antes dele não emenda a linha, e um `cd` com ele falha.
+    const windows = bruto.includes("\r\n");
+    const pastaVisivel = curto(semDisfarce(pasta), PASTA_MAX);
+    const corpo = (disfarce ? DISFARCE : "") + (windows ? WINDOWS : "") + (visivel !== legivel ? VAZIO : "") + visivel;
+    // O Web passa a máscara de novo no texto pronto, e a marca do vazio pode mudar o que ela acha: o que sumiria lá já some aqui, com aviso.
+    const final = mascararTexto(corpo, segredos);
+    const escondeu = mascarado !== bruto || pasta !== texto(cwd) || final !== corpo || mascararTexto(pastaVisivel, segredos) !== pastaVisivel;
+    const comando = (semPasta ? SEM_PASTA : "") + alcance + (escondeu ? PARTE_OCULTA : "") + final;
     return {
       titulo: curto(umaLinha(semDisfarce(oculta(titulo))), TITULO_MAX),
       comando: comando.length > COMANDO_MAX ? `${comando.slice(0, COMANDO_MAX)}… (cortado)` : comando,
-      pasta: curto(semDisfarce(pasta), PASTA_MAX),
-      completo: !escondeu && !disfarce && !semPasta && comando.length <= COMANDO_MAX && pasta.length <= PASTA_MAX,
+      pasta: pastaVisivel,
+      completo: !escondeu && !disfarce && !windows && !semPasta && comando.length <= COMANDO_MAX && pasta.length <= PASTA_MAX,
     };
   };
   const i = (typeof toolInput === "object" && !Array.isArray(toolInput) ? toolInput : {}) as Record<string, unknown>;

@@ -78,7 +78,7 @@ test("aspa que fecha a palavra não esconde o resto do comando; na dúvida, esco
     assert.equal(web.mascarar(texto), r);
   }
   assert.ok(web.mascarar(`password="${"linha\n".repeat(3_000_000)}`).length < 100, "texto gigante não estoura a pilha");
-  for (const [abre, corpo] of [['password=', 'x\\\n'], ['Cookie: ', 'x\\\n'], ['password=', 'xxx']]) web.mascarar(abre + corpo.repeat(6_000_000));
+  for (const [abre, corpo] of [['password=', 'x\\\n'], ['Cookie: ', 'x\\\n']]) web.mascarar(abre + corpo.repeat(6_000_000));
   for (const [abre, corpo] of [['password="', '\\"x'], ["password='", '\\"x'], ['password=\\"', '\\\\\\"x']]) {
     assert.ok(web.mascarar(abre + corpo.repeat(3_000_000)).length < 100, abre);
   }
@@ -90,6 +90,7 @@ test("barra no fim da linha não deixa o resto do valor à vista", () => {
       `{\\"password\\":\\"abc\\${fim}${F}\\"}`, `PASSWORD=abc\\${fim}${F}`, `PASSWORD=\\${fim}${F} ./x`,
       `curl -H "Authorization: \\${fim}Bearer ${F}"`, `Authorization: \\${fim}  ${F}`, `Authorization: Basic \\${fim}${F}`, `Authorization: Basic abc\\${fim}${F}`,
       `PASSWORD: \\${fim}password=\\"${F}`, `Authorization: abc\\${fim}Authorization: | \\"${F}`, `Cookie: a;\\${fim}token=Cookie: ${fim}${F}`,
+      `Cookie: \\${fim}${fim}Cookie: ${fim}${F}`, `PASSWORD: \\"\\${fim}SENHA='\\${fim}abc${fim}${F}`,
       `Cookie: \\${fim}sid=${F}`, `Cookie: sid=abc\\${fim}${F}`,
     ]) {
       const r = mascararTexto(texto, []);

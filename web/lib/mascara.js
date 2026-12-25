@@ -42,11 +42,11 @@ const PADROES_DADOS = [
 // Começa na palavra-chave (sem \w* antes dela): o prefixo do nome continua no texto e o custo deixa de crescer com o tamanho da linha.
 // Aspas com barra na frente são JSON dentro de JSON: o valor vai até a aspa com o mesmo número de barras ou, sem ela, até o fim da linha.
 // Cabeçalho Cookie/Set-Cookie, também como chave de JSON (`"Cookie": "..."`): o nome fica, o valor inteiro (vários pares separados por ';') sai escondido.
-const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20}(?:\\\r?\n(?![^\r\n]*Cookie)\s{0,20})?)[^\r\n]+(?:(?<=\S\\)\r?\n(?![^\r\n]*Cookie)[^\r\n]+){0,200}/gi;
+const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20}(?:\\\r?\n(?![^\r\n]*Cookie)[ \t]{0,20}(?=\S))?)[^\r\n]+(?:(?<=\S\\)\r?\n(?![^\r\n]*Cookie)[^\r\n]+){0,200}/gi;
 
 // Authorization e Proxy-Authorization: o esquema e a credencial saem juntos. Esquema desconhecido ou valor em várias
 // partes (Digest, por exemplo) esconde o resto da linha.
-const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}(?:\\\r?\n(?![^\r\n]*Authorization)\s{0,20})?[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n"']+(?:(?<=\S\\)\r?\n(?![^\r\n]*Authorization)[^\r\n"']+){1,200}|[^\r\n]+)/gi;
+const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}(?:\\\r?\n(?![^\r\n]*Authorization)[ \t]{0,20}(?=\S))?\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}(?:\\\r?\n(?![^\r\n]*Authorization)[ \t]{0,20}(?=\S))?[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n"']+(?:(?<=\S\\)\r?\n(?![^\r\n]*Authorization)[^\r\n"']+){1,200}|[^\r\n]+)/gi;
 
 // Nome com mais de 200 caracteres conta sempre como segredo: procurar a palavra-chave dentro dele custaria caro.
 const NOME = /(?:(?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]{0,200}|(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{200,})\\{0,8}["']?\s*[=:]\s*/gi;
@@ -85,8 +85,10 @@ function fimDoValor(texto, inicio) {
     return texto.length;
   }
   // Aspas com barra na frente são JSON dentro de JSON: fecha a aspa com o mesmo número de barras ou, sem ela, o fim da linha.
+  // Linha emendada por barra continua o valor, até 100 delas: o limite mantém o custo proporcional ao tamanho.
+  let linhas = 0;
   for (let i = comeco; i < texto.length; i++) {
-    if (texto[i] === '\n' && !/\\\r?$/.test(texto.slice(Math.max(comeco, i - 2), i))) return i;
+    if (texto[i] === '\n' && (++linhas > 100 || !/\\\r?$/.test(texto.slice(Math.max(comeco, i - 2), i)))) return i;
     if (texto[i] !== aspa) continue;
     const de = i - barras.length;
     if (de >= comeco && texto.startsWith(barras, de) && texto[de - 1] !== '\\') return i + 1;
@@ -139,8 +141,10 @@ function mascarar(texto) {
     }
     const ate = fimDoValor(t, inicio);
     if (ate < 0) continue;
-    // Valor emendado na linha de baixo: o nome que houver na última linha dele também conta, porque o valor desse pode ir além.
-    const quebra = /["']/.test(t[inicio]) ? -1 : t.slice(inicio, ate).lastIndexOf('\n');
+    // Valor emendado na linha de baixo: o nome que houver depois da emenda também conta, porque o valor desse pode ir além.
+    // Sem aspas, basta olhar a última linha: as do meio não têm aspa, então nenhum valor de lá vai além deste.
+    const valor = t.slice(inicio, ate);
+    const quebra = /^["']/.test(valor) ? -1 : /^\\+["']/.test(valor) ? valor.indexOf('\n') : valor.lastIndexOf('\n');
     lido = duvida ? inicio + 1 : quebra < 0 ? ate : inicio + quebra + 1;
     trechos.push([inicio, ate]);
   }

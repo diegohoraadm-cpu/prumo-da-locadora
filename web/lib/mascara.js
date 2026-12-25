@@ -40,8 +40,8 @@ const PADROES_DADOS = [
 
 // NOME=valor, "nome": "valor", nome: valor, quando o nome sugere segredo. Mantém o nome, esconde o valor.
 // Começa na palavra-chave (sem \w* antes dela): o prefixo do nome continua no texto e o custo deixa de crescer com o tamanho da linha.
-// Cabeçalho Cookie/Set-Cookie: o nome fica, o valor inteiro (vários pares separados por ';') sai escondido.
-const COOKIE = /((?:Set-)?Cookie[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
+// Cabeçalho Cookie/Set-Cookie, também como chave de JSON (`"Cookie": "..."`): o nome fica, o valor inteiro (vários pares separados por ';') sai escondido.
+const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
 
 // Authorization e Proxy-Authorization: o esquema e a credencial saem juntos. Esquema desconhecido ou valor em várias
 // partes (Digest, por exemplo) esconde o resto da linha.

@@ -37,6 +37,10 @@ test("cookie com aspas escapadas ou coladas não expõe o que vem depois", () =>
     `curl -H 'Cookie: a='"$X"'; sid=${F}' https://example.com`,
     `curl -H "Cookie: a=1" -H "Authorization: Basic ${F}" https://example.com`,
     `bash -c "curl -H \\"Cookie: a=1; sid=${F}\\" https://example.com"`,
+    `{"Cookie":"sid=${F}"}`,
+    `{ 'Set-Cookie' : 'sid=${F}; HttpOnly' }`,
+    `{\\"Cookie\\":\\"sid=${F}\\"}`,
+    `{\\\\\\"cookie\\\\\\": \\\\\\"sid=${F}\\\\\\"}`,
   ]) {
     assert.equal(mascararTexto(texto, []).includes("Ficticio0"), false, texto);
     assert.equal(web.mascarar(texto), mascararTexto(texto, []));

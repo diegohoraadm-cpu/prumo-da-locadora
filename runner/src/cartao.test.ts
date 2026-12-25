@@ -63,6 +63,11 @@ test("edição de arquivo mostra o que muda; sem isso, só o dono decide", () =>
   assert.match(secreto.comando, AVISO);
   assert.equal(secreto.comando.includes("Ficticio0"), false);
   assert.equal(c("Edit", { ...a, old_string: "x", new_string: "y".repeat(9_000) }).completo, false);
+  const cookie = `{"Cookie":"sid=${F}"}`;
+  for (const e of [c("Write", { ...a, content: cookie }), c("Edit", { ...a, old_string: cookie, new_string: "{}" }), c("Edit", { ...a, old_string: "{}", new_string: cookie })]) {
+    assert.equal(e.completo, false);
+    assert.equal(e.comando.includes("Ficticio0"), false);
+  }
   // Falta o que diz a mudança, ou veio num campo que a ferramenta não usa.
   assert.equal(c("Write", a).completo, false);
   assert.equal(c("Write", { ...a, new_string: "x" }).completo, false);

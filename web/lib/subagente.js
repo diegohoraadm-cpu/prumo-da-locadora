@@ -66,6 +66,7 @@ function criarSubagentes({ avisaUmaVez }) {
   /**
    * O subagente fez a chamada `toolUseId` tendo recebido só a instrução que o lançou? Pelo terminal dá para falar direto com
    * ele, e a conversa principal não registra. Sem a chamada no arquivo, uma instrução recente também pode faltar: não prova.
+   * Nem um arquivo sem o começo ou com um buraco: a primeira mensagem é a única sem pai, e o pai de cada outra vem antes dela.
    */
   function soOLancamento(agente, transcript, id, toolUseId) {
     return comArquivo(agente, transcript, id, '.jsonl', MAX_CONVERSA, (conteudo, falha, arquivo) => {
@@ -74,13 +75,19 @@ function criarSubagentes({ avisaUmaVez }) {
       if (guardado && guardado.chave === chave) return guardado.valor;
       let instrucoes = 0;
       let chamou = false;
+      const vistas = new Set();
       try {
         for (const l of conteudo().split('\n')) {
           if (!l.trim()) continue;
           const o = JSON.parse(l);
+          // Registro interno do Claude Code (api-request, data-flow-records...): não é mensagem e não entra na corrente.
+          if (o.uuid === undefined && !['user', 'assistant', 'attachment'].includes(o.type)) continue;
+          if (typeof o.uuid !== 'string' || !o.uuid) return falha('tem uma mensagem sem identificação.');
+          if (vistas.size ? !vistas.has(o.parentUuid) : o.parentUuid !== null) return falha('não tem o começo ou perdeu uma parte.');
+          vistas.add(o.uuid);
           if (instrucao(o)) instrucoes++;
           const c = o.type === 'assistant' && o.message && o.message.content;
-          if (Array.isArray(c) && c.some((b) => b && b.type === 'tool_use' && b.id === toolUseId)) chamou = true;
+          if (Array.isArray(c) && c.some((b) => b && b.type === 'tool_use' && b.id === toolUseId) && instrucoes === 1) chamou = true;
         }
       } catch (_) { return falha('está incompleto ou tem uma linha que não é um JSON válido.'); }
       const valor = chamou && instrucoes === 1;

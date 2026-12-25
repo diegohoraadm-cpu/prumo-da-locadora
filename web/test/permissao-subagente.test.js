@@ -31,6 +31,11 @@ const novo = (p) => ({ status: 'waiting_input', motivo: 'permissao', pendenteId:
 const linhaUser = (content, extra) => Object.assign({ type: 'user', timestamp: TS, message: { role: 'user', content } }, extra);
 const jsonl = (linhas) => linhas.map((l) => JSON.stringify(l)).join('\n') + '\n';
 
+// conversa do subagente como o Claude Code grava: cada linha aponta para a anterior, e só a primeira não tem pai
+const encadeia = (linhas) => linhas.map((l, i) => Object.assign({ uuid: `u${i}`, parentUuid: i ? `u${i - 1}` : null, isSidechain: true }, l));
+// e, no meio, registros internos sem uuid (formato medido em históricos reais)
+const conversaSub = (linhas) => jsonl([{ type: 'api-request-shape', agentId: 'abc123' }, ...encadeia(linhas), { type: 'data-flow-records', agentId: 'abc123', records: [] }]);
+
 function arquivos(s) {
   const pasta = path.join(s.trAna, '-home-agente', 'sess-ana-00001', 'subagents');
   fs.mkdirSync(pasta, { recursive: true });
@@ -48,7 +53,7 @@ async function montar(opcoes) {
   s.escreveTranscript(principal);
   const a = arquivos(s);
   fs.writeFileSync(a.meta, meta('tuAg'));
-  fs.writeFileSync(a.conversa, jsonl([linhaUser('faz'), bash('tuSub'), ...(o.noSubagente || [])]));
+  fs.writeFileSync(a.conversa, conversaSub([linhaUser('faz'), bash('tuSub'), ...(o.noSubagente || [])]));
   Object.assign(s.rAna.opcoes, novo(pedidoDe(o.pedido)));
   s.relogio.t += 3000;
   return { s, x, a };
@@ -162,7 +167,11 @@ const recusas = {
   'conversa do subagente ausente': { depois: (a) => fs.rmSync(a.conversa) },
   'conversa do subagente com linha inválida': { depois: (a) => fs.appendFileSync(a.conversa, '{"type":"user"') },
   'conversa do subagente cortada antes do tipo da linha': { depois: (a) => fs.appendFileSync(a.conversa, '{"parentUuid":"x","ty') },
-  'conversa do subagente ainda sem a chamada do pedido': { depois: (a) => fs.writeFileSync(a.conversa, jsonl([linhaUser('faz')])) },
+  'conversa do subagente ainda sem a chamada do pedido': { depois: (a) => fs.writeFileSync(a.conversa, conversaSub([linhaUser('faz')])) },
+  'conversa do subagente sem o começo, só com a instrução posterior do dono': { depois: (a) => fs.writeFileSync(a.conversa, jsonl(encadeia([linhaUser('faz'), bash('tuX'), linhaUser('edite'), bash('tuSub')]).slice(2))) },
+  'conversa do subagente com um buraco no meio': { depois: (a) => fs.writeFileSync(a.conversa, jsonl(encadeia([linhaUser('faz'), bash('tuX'), linhaUser('edite'), bash('tuSub')]).filter((_, i) => i !== 2))) },
+  'conversa do subagente com a chamada antes da instrução': { depois: (a) => fs.writeFileSync(a.conversa, conversaSub([bash('tuSub'), linhaUser('faz')])) },
+  'conversa do subagente sem a ligação entre as linhas': { depois: (a) => fs.writeFileSync(a.conversa, jsonl([linhaUser('faz'), bash('tuSub')])) },
   'conversa do subagente trocada por atalho': { depois: (a) => { fs.renameSync(a.conversa, a.conversa + '.real'); fs.symlinkSync(a.conversa + '.real', a.conversa); } },
   'lançamento motivado pelo fim de outra tarefa': { principal: (id) => [msg(1, id), avisoUser, lancamento('tuAg'), lancado('tuAg')] },
   'trabalho lançado pelo dono': { principal: () => [msg(1), lancamento('tuAg'), lancado('tuAg')] },

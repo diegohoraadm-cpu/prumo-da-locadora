@@ -1340,7 +1340,6 @@ instalar_codigo() {
     [[ "$VERSAO" =~ ^[0-9A-Za-z._+-]+$ ]] || falha "a versao '$VERSAO' (arquivo VERSION ou plugin.json) tem caracteres estranhos." "corrija o arquivo VERSION (ou o campo version em .claude-plugin/plugin.json)."
 
     if [ ! -e "$DG_ETC" ] && [ ! -L "$DG_ETC" ]; then criar_pasta 755 "$DG_ETC"; fi
-    trava_programa_pegar
     assinatura_inicializar_instalacao "$SCRIPT_DIR/$ASS_ARQ_REL"
     # Marca (white label): o Web lê o marca.json, o logo e as fontes daqui. A pasta só é criada quando falta: reinstalar ou
     # atualizar nunca a recria, esvazia nem muda o modo, porque o que há dentro é da pessoa. O Web (root) só lê.
@@ -1633,7 +1632,7 @@ autorizar_agentes_ligados() {
         info "nenhum agente para autorizar ainda"
         return 0
     fi
-    "$cli" agente autorizar-ligados || rc=$?
+    sem_trava_do_programa "$cli" agente autorizar-ligados || rc=$?
     if [ "$rc" -ne 0 ]; then
         aviso "o 'prumo agente autorizar-ligados' terminou com codigo $rc (leia as linhas acima). Os agentes que ficaram sem autorizacao nao voltam sozinhos depois de reiniciar o servidor. Para tentar de novo: sudo prumo agente autorizar-ligados"
     fi
@@ -2951,7 +2950,7 @@ atualizar_identidades() {
         [ -n "$slug" ] || continue
         n=$((n + 1))
         rc=0
-        "$cli" agente identidade "$slug" >/dev/null 2>"$DG_LOG/identidade-$slug.err" || rc=$?
+        sem_trava_do_programa "$cli" agente identidade "$slug" >/dev/null 2>"$DG_LOG/identidade-$slug.err" || rc=$?
         if [ "$rc" -ne 0 ]; then
             aviso "nao consegui regravar a identidade do agente $slug (codigo $rc; detalhes em $DG_LOG/identidade-$slug.err). O agente segue funcionando com a identidade antiga. Para refazer: prumo agente identidade $slug"
         else
@@ -3000,7 +2999,7 @@ fim_agentes() {
         estado="$(podman inspect -f '{{.State.Status}}' "dgclaw-$slug" 2>/dev/null)" || estado=ausente
         info "agente $slug: ${estado:-ausente}"
         if [ "$estado" = created ]; then
-            if "$cli" agente iniciar "$slug" >/dev/null 2>&1; then
+            if sem_trava_do_programa "$cli" agente iniciar "$slug" >/dev/null 2>&1; then
                 ok "agente $slug estava criado e parado; liguei"
                 estado=running
             else
@@ -3040,7 +3039,7 @@ primeiro_backup() {
     [ "$ENSAIO" != 1 ] || return 0
     [ ! -d "$R/var/backups/dgclaw" ] || [ -z "$(find "$R/var/backups/dgclaw" -mindepth 1 -maxdepth 1 -type d -print -quit)" ] || return 0
     passo "Fazendo o primeiro backup"
-    "$DG_APP/bin/dgclaw" backup >"$DG_LOG/primeiro-backup.log" 2>&1 \
+    sem_trava_do_programa "$DG_APP/bin/dgclaw" backup >"$DG_LOG/primeiro-backup.log" 2>&1 \
         && ok "primeiro backup feito (veja: sudo prumo backup listar)" \
         || aviso "nao consegui fazer o primeiro backup (detalhes em $DG_LOG/primeiro-backup.log). Faca depois: sudo prumo backup"
 }
@@ -3064,6 +3063,9 @@ main() {
     conferir_pasta_do_programa "$SCRIPT_DIR"
     ler_senha
     checar_maquina
+    # Uma instalacao por vez, da primeira mudanca ate o fim. Sempre antes da trava da faixa, como na atualizacao: em ordem
+    # trocada, uma esperaria pela outra. Quem fica rodando depois (container de agente) nao a herda.
+    trava_programa_pegar
     # A faixa de rede nao pode mudar de baixo de um `agente criar` em andamento: a trava vale da
     # conferencia da faixa ate a cerca publicada (configurar_firewall).
     trava_faixa_pegar -x
@@ -3091,7 +3093,6 @@ main() {
     configurar_web
     criar_atalho_prumo
     configurar_admin
-    trava_programa_soltar
     ligar_web
     configurar_aviso_atualizacao
     configurar_sentinela_agentes
@@ -3108,6 +3109,7 @@ main() {
     testar_fim
     fim_agentes
     primeiro_backup
+    trava_programa_soltar
     mensagem_final
 }
 

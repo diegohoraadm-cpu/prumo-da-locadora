@@ -387,8 +387,8 @@ function registrar(router, { CONFIG }) {
   async function itens(req) {
     const crus = await listarCrus();
     const { dados: reg, aviso } = lerRegistro();
-    // Chave de API e colaborador não decidem: a lista não lhes entrega o comando. Sem `req`, ninguém recebe.
-    const ver = !!req && !ehChave(req) && req.get('x-dgclaw-papel') !== 'colaborador';
+    // Chave de API, colaborador e painel só de leitura não decidem: a lista não lhes entrega o comando. Sem `req`, ninguém recebe.
+    const ver = !!req && !ehSoLeitura() && !ehChave(req) && req.get('x-dgclaw-papel') !== 'colaborador';
     const montados = await Promise.all(crus.map(async (ag) => montarItem(ag, reg[ag.id] || {}, await falaDe(ag), ver)));
     return { itens: montados, avisoRegistro: aviso };
   }

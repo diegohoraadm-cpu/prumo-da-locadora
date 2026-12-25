@@ -319,8 +319,8 @@ conferir_pasta_do_programa() {
     done
 }
 
-# trava_programa_pegar / trava_programa_soltar: uma instalacao por vez, da copia do programa ate o Admin
-# configurado. Duas juntas apagariam a pasta em que a outra esta compilando. O arquivo fica em /run, fora do
+# trava_programa_pegar / trava_programa_soltar: uma instalacao por vez, da primeira mudanca ate o fim.
+# Duas juntas apagariam a pasta em que a outra esta compilando. O arquivo fica em /run, fora do
 # backup: restaurar a configuracao trocaria o arquivo no meio e soltaria a trava.
 trava_programa_pegar() {
     [ "$ENSAIO" != 1 ] || return 0

@@ -603,7 +603,11 @@ try {
     servidores.push(ro);
     const c = await lerJson(await ro.pedir('/api/sessoes-config'));
     ok(c.json.soLeitura === true && c.json.modo === 'local', 'config diz soLeitura:true');
-    ok((await lerJson(await ro.pedir('/api/sessoes?grupo=todos'))).status === 200, 'ler continua funcionando');
+    const lista = await lerJson(await ro.pedir('/api/sessoes?grupo=todos'));
+    ok(lista.status === 200, 'ler continua funcionando');
+    ok(lista.json.itens.some((i) => i.id === 'card-w1') && !/rm -rf/.test(JSON.stringify(lista.json)), 'a lista não entrega o comando do pedido');
+    const detalhe = await lerJson(await ro.pedir('/api/sessoes/card-w1'));
+    ok(detalhe.status === 200 && !/rm -rf/.test(JSON.stringify(detalhe.json)), 'nem o detalhe');
     const w = await lerJson(await ro.json('/api/sessoes/card-a1/favorito', {}));
     ok(w.status === 403 && /só para ler/.test(w.json.erro), 'escrever dá 403 com o motivo');
     ro.parar();

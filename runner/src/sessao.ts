@@ -827,10 +827,15 @@ export class Sessao extends EventEmitter {
     if (!alvo || (toolUseId && alvo.toolUseId !== toolUseId)) {
       return { ok: false, status: 409, code: "PERMISSAO_DIFERENTE", erro: `O pedido de permissão que a tela mostra não está mais aberto no agente ${this.slug}.`, comoResolver: "atualizar a tela e responder o pedido atual" };
     }
+    if (alvo.responder(decisao) === false) {
+      // O hook morreu antes de ler: o diálogo fica no terminal, e a tela não pode dizer que a decisão valeu.
+      log.aviso(this.a("entrada"), "a decisão da permissão não foi entregue: o hook já tinha encerrado");
+      this.desistirPermissao(alvo.pedido);
+      return { ok: false, status: 409, code: "PERMISSAO_NAO_ENTREGUE", erro: `A decisão não chegou ao agente ${this.slug}: ele parou de esperar por este pedido.`, comoResolver: "atualizar a tela; se o agente continuar esperando, responder pelo terminal" };
+    }
     log.info(this.a("entrada"), `permissão ${decisao === "aprovar" ? "aprovada" : "negada"} por API`);
     this.pedidosDePermissao = this.pedidosDePermissao.filter((p) => p !== alvo);
     this.marcarAtividade();
-    alvo.responder(decisao);
     publicarPermissao(this, "runner:permissão respondida");
     return { ok: true };
   }

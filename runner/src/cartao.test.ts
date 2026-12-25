@@ -46,3 +46,29 @@ test("caminho ou pasta com trecho escondido: só o dono decide", () => {
   const longa = "c".repeat(300);
   assert.ok(celula(longa).comando.includes(longa));
 });
+
+test("edição de arquivo mostra o que muda; sem isso, só o dono decide", () => {
+  const c = (f: string, i: Record<string, unknown>, segredos: string[] = []) => textoDoCartao(f, i, "/srv", segredos);
+  const a = { file_path: "/srv/a" };
+  const zero = c("Write", { ...a, content: "ativo=0" });
+  const um = c("Write", { ...a, content: "ativo=1" });
+  assert.notEqual(zero.comando, um.comando);
+  assert.equal(um.completo, true);
+  assert.ok(um.comando.includes("ativo=1"));
+  const varias = c("MultiEdit", { ...a, edits: [{ old_string: "um", new_string: "dois" }, { old_string: "tres", new_string: "quatro", replace_all: true }] });
+  assert.equal(varias.completo, true);
+  for (const t of ["um", "dois", "tres", "quatro", "troca 2 (todas as ocorrências)"]) assert.ok(varias.comando.includes(t));
+  const secreto = c("Write", { ...a, content: `TOKEN=${F}` });
+  assert.equal(secreto.completo, false);
+  assert.match(secreto.comando, AVISO);
+  assert.equal(secreto.comando.includes("Ficticio0"), false);
+  assert.equal(c("Edit", { ...a, old_string: "x", new_string: "y".repeat(9_000) }).completo, false);
+  // Falta o que diz a mudança, ou veio num campo que a ferramenta não usa.
+  assert.equal(c("Write", a).completo, false);
+  assert.equal(c("Write", { ...a, new_string: "x" }).completo, false);
+  assert.equal(c("Write", { content: "x" }).completo, false);
+  assert.equal(c("Edit", { ...a, new_string: "x" }).completo, false);
+  assert.equal(c("MultiEdit", { ...a, edits: [] }).completo, false);
+  assert.equal(c("MultiEdit", { ...a, edits: [null] }).completo, false);
+  assert.equal(c("NotebookEdit", { notebook_path: "/srv/a.ipynb", cell_id: "c", edit_mode: "delete" }).completo, true);
+});

@@ -392,19 +392,20 @@ ANTIGO
         env -i "${ENV_BASE[@]}" "$@" bash -c 'set -euo pipefail; . "$1/lib/comum.sh"; . "$1/lib/backup.sh"; . "$1/lib/atualizar.sh"
             ENSAIO=0; TRAVA="$3"; ATU_REPO="$2"; DGCLAW_USUARIO=dono; ATU_VOLTAR_SOZINHO="${SOZINHO:-0}"; ATU_INSTALL_FALHOU=0
             for f in exigir_head persistir_antes gravar_estado; do eval "assinatura_$f() { :; }"; done
-            carregar_env_dgclaw() { flock -n "$TRAVA" true && echo solta >"$DGCLAW_RAIZ/depois"; exit 0; }
+            carregar_env_dgclaw() { if flock -n "$TRAVA" true; then echo solta; else echo ocupada; fi >"$DGCLAW_RAIZ/depois"; exit 0; }
             atualizar_aplicar
-            [ "$ATU_INSTALL_FALHOU" = 1 ] && flock -n "$TRAVA" true && echo solta >"$DGCLAW_RAIZ/depois"' _ "$REPO" "$clone" "$trava" >"$SAIDA" 2>&1
+            [ "$ATU_INSTALL_FALHOU" = 1 ] && { if flock -n "$TRAVA" true; then echo solta; else echo ocupada; fi >"$DGCLAW_RAIZ/depois"; }' _ "$REPO" "$clone" "$trava" >"$SAIDA" 2>&1
     }
     for sozinho in 0 1; do
         rm -f "$RAIZ/durante" "$RAIZ/depois"
         afirma "a volta termina (sozinho=$sozinho)" _aplica SOZINHO=$sozinho
         afirma "com a trava ocupada durante o instalador antigo" igual "$(cat "$RAIZ/durante")" ocupada
-        afirma "e solta no fim, mesmo com um processo dele ainda rodando" igual "$(cat "$RAIZ/depois")" solta
+        afirma "e ainda ocupada depois dele, para a imagem e os agentes" igual "$(cat "$RAIZ/depois")" ocupada
+        afirma "solta quando o comando acaba, mesmo com um processo dele ainda rodando" flock -n "$trava" true
     done
     rm -f "$RAIZ/depois"
     afirma "se o instalador antigo falha, quem chamou decide" _aplica SOZINHO=1 SAIR_COM=3
-    afirma "e a trava tambem sai" igual "$(cat "$RAIZ/depois")" solta
+    afirma "e a trava continua, para a volta" igual "$(cat "$RAIZ/depois")" ocupada
     afirma "com o que ele copiou protegido" igual "$(find "$opt/app" ! -type l -perm /022)" ""
     nega "se ele falha na volta pedida pela pessoa, para" _aplica SAIR_COM=3
     afirma "e o que ele copiou tambem fica protegido" igual "$(find "$opt/app" ! -type l -perm /022)" ""
@@ -436,19 +437,23 @@ ATUAL
     afirma "a volta termina" env -i "${ENV_BASE[@]}" bash -c 'exec >"$4" 2>&1; set -euo pipefail; . "$1/lib/comum.sh"; . "$1/lib/backup.sh"; . "$1/lib/atualizar.sh"
         ENSAIO=0; TRAVA="$3"; ATU_REPO="$2"; DGCLAW_USUARIO=dono; ATU_VOLTAR_SOZINHO=0
         for f in exigir_head persistir_antes gravar_estado; do eval "assinatura_$f() { :; }"; done
-        carregar_env_dgclaw() { flock -n "$TRAVA" true && echo solta >"$DGCLAW_RAIZ/depois"; exit 0; }
+        carregar_env_dgclaw() { if flock -n "$TRAVA" true; then echo solta; else echo ocupada; fi >"$DGCLAW_RAIZ/depois"; exit 0; }
         trava_programa_pegar; atualizar_aplicar' _ "$REPO" "$clone" "$trava" "$SAIDA"
     afirma "a trava fica ocupada do comeco ao fim do instalador" igual "$(tr '\n' ' ' <"$RAIZ/durante")" "ocupada ocupada ocupada 0 "
-    afirma "e solta depois dele" igual "$(cat "$RAIZ/depois")" solta
+    afirma "e continua ocupada depois dele" igual "$(cat "$RAIZ/depois")" ocupada
     # Versao que tem a trava e nao sabe recebe-la: o instalador dela tem que conseguir pegar a sua.
     sed -i 's/DGCLAW_TRAVA_PROGRAMA_FD/NAO_CONHECE/g' "$clone/lib/comum.sh"; rm "$RAIZ/depois"
     # shellcheck disable=SC2016 # idem
     afirma "a volta para uma versao que nao recebe a trava termina" env -i "${ENV_BASE[@]}" bash -c 'exec >"$4" 2>&1; set -euo pipefail; . "$1/lib/comum.sh"; . "$1/lib/backup.sh"; . "$1/lib/atualizar.sh"
         ENSAIO=0; TRAVA="$3"; ATU_REPO="$2"; DGCLAW_USUARIO=dono; ATU_VOLTAR_SOZINHO=0
         for f in exigir_head persistir_antes gravar_estado; do eval "assinatura_$f() { :; }"; done
-        carregar_env_dgclaw() { flock -n "$TRAVA" true && echo solta >"$DGCLAW_RAIZ/depois"; exit 0; }
+        carregar_env_dgclaw() { if flock -n "$TRAVA" true; then echo solta; else echo ocupada; fi >"$DGCLAW_RAIZ/depois"; exit 0; }
         trava_programa_pegar; atualizar_aplicar' _ "$REPO" "$clone" "$trava" "$SAIDA"
     afirma "com a trava pega por ele" igual "$(tr '\n' ' ' <"$RAIZ/durante")" "livre ocupada livre 0 "
+    afirma "e pega de volta depois dele" igual "$(cat "$RAIZ/depois")" ocupada
+    # shellcheck disable=SC2016 # idem
+    afirma "o que a atualizacao chama nao segura a trava" env -i "${ENV_BASE[@]}" bash -c '. "$1/lib/comum.sh"; ENSAIO=0; trava_programa_pegar
+        sem_trava_do_programa bash -c "sleep 20 >/dev/null 2>&1 &"; if flock -n "$2" true; then exit 1; fi; trava_programa_soltar; flock -n "$2" true' _ "$REPO" "$trava"
     # Um numero qualquer no ambiente nao vale como trava.
     exec 7>>"$trava"; flock -n 7
     # shellcheck disable=SC2016 # idem
@@ -488,9 +493,10 @@ caso_dono_app_repo_novo_so_vale_se_for_o_clone_usado() {
     _muda() { # <valor final do DGCLAW_REPO ou vazio>
         if [ -n "$1" ]; then echo "DGCLAW_REPO=$1"; fi >"$TMP/etc/dgclaw/dgclaw.env"
         # shellcheck disable=SC2016 # os $ sao do bash -c
-        DGCLAW_RAIZ="$TMP" bash -c '. "$1/lib/comum.sh"; . "$1/lib/backup.sh"; . "$1/lib/atualizar.sh"; ATU_REPO=/srv/novo; _chave_que_muda DGCLAW_REPO' _ "$REPO"
+        DGCLAW_RAIZ="$TMP" bash -c '. "$1/lib/comum.sh"; . "$1/lib/backup.sh"; . "$1/lib/atualizar.sh"; ATU_REPO=/srv/novo; _chave_que_muda DGCLAW_REPO "$2"' _ "$REPO" "${2:-etc/dgclaw/dgclaw.env}"
     }
     afirma "o lugar novo, passado em --repo, pode entrar" _muda /srv/novo
     nega "outro lugar conta como problema" _muda /srv/outro
+    nega "a mesma chave em outro arquivo nao entra na excecao" _muda /srv/novo etc/dgclaw/web.env
     nega "e a linha perdida tambem" _muda ""
 }

@@ -342,6 +342,14 @@ trava_programa_soltar() {
     exec {TRAVA_PROGRAMA_FD}>&-
     TRAVA_PROGRAMA_FD=""
 }
+# sem_trava_do_programa <programa> [argumentos]: roda o programa sem herdar a trava. O que ele deixar rodando (o conmon de
+# um container, a faxina do git) a seguraria depois do fim da atualizacao.
+sem_trava_do_programa() {
+    (
+        if [ -n "${TRAVA_PROGRAMA_FD:-}" ]; then exec {TRAVA_PROGRAMA_FD}>&-; fi
+        exec "$@"
+    )
+}
 
 # _trocar_pastas <a> <b>: troca as duas de lugar de uma vez so (RENAME_EXCHANGE do kernel). Nao ha instante
 # em que uma delas falte, nem se o servidor desligar no meio.
@@ -580,7 +588,7 @@ definir_linha_env() {
 # o bloqueio "dubious ownership" (o clone pode ser de outro usuario, e quem roda aqui e o root).
 git_do_clone() {
     local repo="$1"; shift
-    GIT_TERMINAL_PROMPT=0 git -c safe.directory="$repo" -C "$repo" "$@"
+    GIT_TERMINAL_PROMPT=0 sem_trava_do_programa git -c safe.directory="$repo" -C "$repo" "$@"
 }
 
 # modelo_admin_sha_de_fabrica <sha256> <CLAUDE.md|AGENTS.md> <clone>

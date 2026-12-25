@@ -533,6 +533,26 @@ afirma "arquivo ligado a outro nome (link fisico) aparece" grep -q 'C /etc/defau
 afirma "link com destino diferente aparece" grep -q 'C /etc/alternatives/mudado' "$TMP/rec.txt"
 nega "link com o mesmo destino nao aparece" grep -q '/etc/alternatives/igual' "$TMP/rec.txt"
 
+echo "inventario: links fisicos em pares"
+liga_pares() { # liga_pares <raiz> <a> <b> <c> <d>: a=b e c=d
+    mkdir -p "$1/etc/default"; echo x >"$1/etc/default/$2"; echo x >"$1/etc/default/$4"
+    ln "$1/etc/default/$2" "$1/etc/default/$3"; ln "$1/etc/default/$4" "$1/etc/default/$5"; chmod 644 "$1/etc/default/"*
+}
+quatro=("C /etc/default/a" "C /etc/default/b" "C /etc/default/c" "C /etc/default/d")
+novo_caso imagem-v32b
+liga_pares "$RI" a b c d; liga_pares "$RC" a b c d; diff_rita "${quatro[@]}"
+recriar rita
+igual "os mesmos pares nao barram (0)" "0" "$?"
+novo_caso imagem-v32c
+liga_pares "$RI" a b c d; liga_pares "$RC" a c b d; diff_rita "${quatro[@]}"
+recriar rita
+nega "pares trocados: falha" test "$?" -eq 0
+afirma "e aparecem" grep -q 'C /etc/default/a' "$TMP/rec.txt"
+novo_caso imagem-v32d
+liga_pares "$RI" a b c d; liga_pares "$RC" a b c d; diff_rita "C /etc/default/a"
+recriar rita
+nega "par que nao esta na lista: nao da para provar, falha" test "$?" -eq 0
+
 echo "inventario: arquivo ausente"
 novo_caso imagem-v33
 mkdir -p "$RI/etc/default"; echo y >"$RI/etc/default/sumiu"

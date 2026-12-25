@@ -9,11 +9,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 Base do original: 34e6076 (1.2.5).
 
-- **O pedido de permissão mostra o que vai ser feito.** Quando quem pedia era um ajudante trabalhando em segundo plano, o cartão dizia que o assistente não informou o que queria fazer, e o colaborador não conseguia responder. Agora o cartão mostra o comando, um pedido de cada vez, e a resposta vale só para aquele pedido. Vale para assistentes com Claude; com o ChatGPT, a permissão continua sendo respondida pelo terminal.
+- **O pedido de permissão mostra o que vai ser feito.** Quando quem pedia era um ajudante trabalhando em segundo plano, o cartão dizia que o assistente não informou o que queria fazer, e o colaborador não conseguia responder. Agora o cartão mostra o comando (e, quando é para mudar um arquivo, o texto que sai e o que entra), um pedido de cada vez, e a resposta vale só para aquele pedido. Vale para assistentes com Claude; com o ChatGPT, a permissão continua sendo respondida pelo terminal.
 - **A atualização não para mais por engano.** Ela podia terminar como incompleta por causa de arquivos que eram iguais aos originais e só tinham outra data. Agora compara o conteúdo.
 - **Segurança:** os arquivos do programa ficam sempre no nome do administrador do servidor, mesmo que o projeto tenha sido baixado com uma conta comum.
 - **Senhas e chaves mais protegidas no pedido de permissão.** Uma senha enviada no cabeçalho de acesso de um site podia aparecer no cartão; agora ela sai escondida. E quando o pedido tem um trecho escondido, o cartão avisa, e só o dono decide.
-- **Voltar para uma versão anterior ficou mais seguro.** Se outra instalação estiver em andamento no servidor, a volta para antes de mexer no programa e diz o que fazer.
+- **Uma atualização por vez.** Se outra atualização, volta ou instalação estiver em andamento no servidor, o comando para antes de mexer em qualquer coisa e diz o que fazer.
 - **Resumo da ronda de segurança:** quando o arquivo de uma rodada está danificado, o comando diz qual é, em vez de mostrar um erro técnico.
 
 ### Como atualizar (1.1.2)

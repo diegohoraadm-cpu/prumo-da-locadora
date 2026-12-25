@@ -37,8 +37,8 @@ fica esperando a decisão. A atividade traz `alerta: "permissao"`, `acao: "esper
 `titulo`, `comando` (até 8000 caracteres, com "… (cortado)" quando corta) e `pasta` chegam prontos e mascarados do
 runner; o Web passa a máscara de novo. Um `Bash` pedido fora do sandbox
 começa com a linha `(executar fora do sandbox)`. Só `Bash` e as edições de arquivo mostram o
-conteúdo do pedido. Das outras ferramentas (MCP, por exemplo) vão os nomes dos campos, sem os valores, e `id` vem
-`null`: só o dono decide. Vale o mesmo para um comando cortado e para aquele em que a máscara escondeu algum trecho (o cartão avisa na primeira linha). O cartão mostra o comando e, embaixo, a pasta. Vale igual para a conversa
+conteúdo do pedido: na edição, o texto que sai e o que entra, com a mesma máscara e o mesmo corte. Das outras ferramentas (MCP, por exemplo) vão os nomes dos campos, sem os valores, e `id` vem
+`null`: só o dono decide. Vale o mesmo para um pedido cortado ou sem o campo que diz o que muda e para aquele em que a máscara escondeu algum trecho (o cartão avisa na primeira linha). O cartão mostra o comando e, embaixo, a pasta. Vale igual para a conversa
 principal e para um subagente.
 
 A conversa mostra o cartão "O agente está esperando a sua permissão" com os botões Aprovar e Negar. Com vários
@@ -70,7 +70,7 @@ recusa (`PEDIDO_NAO_INFORMADO`) e o antigo segue como antes. Exige sessão e `Or
 | --- | --- | --- |
 | 200 | `{ok:true, decisao}` | Nada. O agente continua sozinho. |
 | 400 | `decisao` diferente de aprovar/negar, ou `pedido_id`/`tool_use_id` que não é texto no tamanho aceito | Corrigir o corpo. |
-| 409 | O agente não está esperando permissão (o pedido já foi resolvido), está esperando a resposta de uma pergunta de escolha (`E_PERGUNTA_NAO_PERMISSAO`), o `pedido_id` ou o `tool_use_id` não é de um pedido aberto (`PERMISSAO_DIFERENTE`), faltou o `pedido_id` (`PEDIDO_NAO_INFORMADO`) ou pediram para aprovar um pedido não identificado (`RESPONDER_NO_TERMINAL`) | Atualizar a conversa; no último caso, negar. Nada foi enviado. |
+| 409 | O agente não está esperando permissão (o pedido já foi resolvido), está esperando a resposta de uma pergunta de escolha (`E_PERGUNTA_NAO_PERMISSAO`), o `pedido_id` ou o `tool_use_id` não é de um pedido aberto (`PERMISSAO_DIFERENTE`), faltou o `pedido_id` (`PEDIDO_NAO_INFORMADO`) pediram para aprovar um pedido não identificado (`RESPONDER_NO_TERMINAL`) ou o agente parou de esperar antes de receber a decisão (`PERMISSAO_NAO_ENTREGUE`) | Atualizar a conversa; no pedido não identificado, negar. Nada foi enviado. |
 | 501 | O runner do agente é antigo e não tem `POST /api/agents/<id>/permissao` | Atualizar o agente pelo Admin. Até lá, responder pelo terminal. |
 | 429 `MUITO_RAPIDO` | Runner antigo, ou pedido não identificado: negar cai num Esc, e o runner recusa dois Esc em menos de 3 s. Vem `espere_s` com os segundos que faltam. A decisão não foi enviada | Esperar `espere_s` e negar de novo. |
 | 502 | O runner recusou (`error` e `howToFix` dele vêm na mensagem) | Seguir o `howToFix`. |

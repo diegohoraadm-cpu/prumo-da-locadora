@@ -1996,6 +1996,17 @@ _inv_assinar_script() {
 # Le um caminho por linha e responde uma linha por caminho, na mesma ordem: um sha256 ou ERRO.
 import hashlib, os, stat, sys
 
+caminhos = [linha.rstrip(b"\n") for linha in sys.stdin.buffer]
+# Quais caminhos da lista sao o mesmo arquivo (link fisico): trocar os pares tambem e uma mudanca.
+grupos = {}
+for i, p in enumerate(caminhos):
+    try:
+        st = os.lstat(p)
+    except OSError:
+        continue
+    if stat.S_ISREG(st.st_mode) and st.st_nlink > 1:
+        grupos.setdefault((st.st_dev, st.st_ino), []).append(i)
+
 def assinar(p):
     st = os.lstat(p)
     m = st.st_mode
@@ -2010,8 +2021,10 @@ def assinar(p):
             h = hashlib.sha256()
             for bloco in iter(lambda: f.read(1 << 20), b""):
                 h.update(bloco)
-        # Dois caminhos ligados ao mesmo arquivo (link fisico) tambem sao uma mudanca.
-        extra = (h.hexdigest(), st.st_nlink)
+        grupo = grupos.get((st.st_dev, st.st_ino), [])
+        if st.st_nlink > 1 and len(grupo) != st.st_nlink:
+            raise OSError  # ha outro nome fora da lista: nao da para provar que os pares sao os mesmos
+        extra = (h.hexdigest(), st.st_nlink, grupo)
     elif stat.S_ISLNK(m):
         extra = os.readlink(p)
     elif not stat.S_ISDIR(m):
@@ -2022,9 +2035,9 @@ def assinar(p):
     tudo = (stat.S_IFMT(m), stat.S_IMODE(m), st.st_uid, st.st_gid, attrs, extra)
     return hashlib.sha256(repr(tudo).encode()).hexdigest()
 
-for linha in sys.stdin.buffer:
+for p in caminhos:
     try:
-        print(assinar(linha.rstrip(b"\n")))
+        print(assinar(p))
     except OSError:
         print("ERRO")
 DENTRO

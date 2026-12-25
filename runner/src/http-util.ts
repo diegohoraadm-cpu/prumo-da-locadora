@@ -46,14 +46,16 @@ export function erro(res: http.ServerResponse, status: number, code: string, err
  *  e a conexão que fecha antes (hook morto) retira o pedido. */
 export function atenderHook<P>(
   dona: {
-    receberHook(p: P, responder: (decisao: "aprovar" | "negar" | null) => void): { ok: boolean; motivo?: string; pedido?: string };
+    receberHook(p: P, responder: (decisao: "aprovar" | "negar" | null) => boolean): { ok: boolean; motivo?: string; pedido?: string };
     desistirPermissao?(pedido: string): void;
   },
   corpo: P,
   res: http.ServerResponse,
 ): { ok: boolean; motivo?: string; pedido?: string } {
   const r = dona.receberHook(corpo, (decisao) => {
-    if (!res.writableEnded && !res.destroyed) json(res, { success: true, ...(decisao ? { decisao } : {}) });
+    if (res.writableEnded || res.destroyed || res.socket?.destroyed) return false;
+    json(res, { success: true, ...(decisao ? { decisao } : {}) });
+    return true;
   });
   const pedido = r.pedido;
   if (!pedido) json(res, { success: r.ok, ...(r.motivo ? { reason: r.motivo } : {}) });

@@ -12,7 +12,8 @@ import { caixaIdentificada, nonceConfere } from "./telas.js";
 
 export type Decisao = "aprovar" | "negar";
 /** Escreve a decisão (ou nenhuma, com `null`) na resposta HTTP que o hook está esperando. */
-export type ResponderHook = (decisao: Decisao | null) => void;
+/** Devolve false quando a conexão do hook já fechou e a decisão não foi entregue. */
+export type ResponderHook = (decisao: Decisao | null) => boolean | void;
 
 /** Um pedido de permissão com o hook esperando a decisão. */
 export interface PedidoDePermissao extends PermissaoPendente {

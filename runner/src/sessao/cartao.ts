@@ -45,17 +45,32 @@ export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unkno
   if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(ferramenta)) {
     const arquivo = texto(i.file_path) || texto(i.notebook_path) || "(arquivo não informado)";
     const titulo = `${ferramenta === "Write" ? "gravar" : "editar"} ${arquivo}`;
-    const detalhe = Array.isArray(i.edits)
-      ? `${i.edits.length} trocas`
-      : typeof i.new_string === "string"
-        ? `troca de ${texto(i.old_string).length} por ${i.new_string.length} caracteres`
-        : `${(texto(i.content) || texto(i.new_source)).length} caracteres`;
-    const modo = i.replace_all === true || (Array.isArray(i.edits) && i.edits.some((e) => e?.replace_all === true))
+    // O conteúdo vai no cartão (escondido e cortado como o de um comando): só com o tamanho, duas gravações diferentes dariam
+    // o mesmo cartão. Faltou um campo que diz o que muda, o cartão fica incompleto.
+    const ehTroca = ferramenta === "Edit" || ferramenta === "MultiEdit";
+    const varias = ferramenta === "MultiEdit" && Array.isArray(i.edits);
+    const trocas = (varias ? i.edits : [i]) as Array<Record<string, unknown> | null>;
+    const novo = ferramenta === "NotebookEdit" ? i.new_source : i.content;
+    const exclui = ferramenta === "NotebookEdit" && i.edit_mode === "delete";
+    const detalhe = varias
+      ? `${trocas.length} trocas`
+      : ehTroca
+        ? `troca de ${texto(i.old_string).length} por ${texto(i.new_string).length} caracteres`
+        : `${texto(novo).length} caracteres`;
+    const modo = i.replace_all === true || (varias && trocas.some((e) => e?.replace_all === true))
       ? ", todas as ocorrências"
       : ferramenta === "NotebookEdit"
         ? `, ${{ delete: "exclui", insert: "insere" }[texto(i.edit_mode)] ?? "troca"} a célula ${umaLinha(texto(i.cell_id)) || "do início"}`
         : "";
-    return cartao(titulo, `${titulo} (${detalhe}${modo})`);
+    const partes = ehTroca
+      ? trocas.map((e, n) => `${trocas.length > 1 ? `troca ${n + 1}${e?.replace_all === true ? " (todas as ocorrências)" : ""}\n` : ""}SAI:\n${texto(e?.old_string)}\nENTRA:\n${texto(e?.new_string)}`)
+      : exclui ? [] : [texto(novo)];
+    const tipo = ferramenta === "NotebookEdit" && texto(i.cell_type) ? `, tipo ${umaLinha(texto(i.cell_type))}` : "";
+    const inteiro = !!(texto(i.file_path) || texto(i.notebook_path)) && (ehTroca
+      ? trocas.length > 0 && trocas.every((e) => typeof e?.old_string === "string" && typeof e?.new_string === "string")
+      : exclui || typeof novo === "string");
+    const c = cartao(titulo, [`${titulo} (${detalhe}${modo}${tipo})`, ...partes].join("\n\n"));
+    return { ...c, completo: c.completo && inteiro };
   }
   // Das outras ferramentas (as de MCP, por exemplo) não se sabe qual campo guarda um segredo: vão os nomes dos campos e, à
   // vista, só o plano (da ferramenta nativa) e o site da URL, porque o caminho dela também pode ser um segredo (webhook).

@@ -128,10 +128,11 @@ $(printf '%s\n' "$sujo" | head -n 15 | sed 's/^/     /')" \
 # --- 6. conferencia -----------------------------------------------------------------------
 
 # Chaves do dgclaw.env que a atualizacao troca de proposito (o instalador novo regrava o commit, o lugar do clone, que muda com --repo, e a base oficial das personalizacoes).
+# _chave_que_muda <chave> <arquivo, a partir da raiz>
 _chave_que_muda() {
     case "$1" in
         DGCLAW_VERSAO|DGCLAW_COMMIT|DGCLAW_BASE_OFICIAL|DGCLAW_PERSONALIZACOES_LOCAIS) return 0 ;;
-        DGCLAW_REPO) [ "$(_env_de "$DG_ETC/dgclaw.env" DGCLAW_REPO)" = "$ATU_REPO" ]; return ;; # so para o clone usado agora
+        DGCLAW_REPO) [ "$2" = etc/dgclaw/dgclaw.env ] && [ "$(_env_de "$DG_ETC/dgclaw.env" DGCLAW_REPO)" = "$ATU_REPO" ]; return ;; # so no dgclaw.env e para o clone usado agora
     esac
     return 1
 }
@@ -143,7 +144,7 @@ _linhas_sobreviveram() {
     while IFS= read -r linha || [ -n "$linha" ]; do
         [ -n "$linha" ] || continue
         chave="${linha%%=*}"
-        if _chave_que_muda "$chave"; then continue; fi
+        if _chave_que_muda "$chave" "$rotulo"; then continue; fi
         if ! grep -qFx -- "$linha" "$atual"; then
             _atu_problema "$rotulo: a linha com a chave '${chave}' sumiu ou mudou de valor (o valor nao e mostrado aqui; a versao de antes esta no backup)"
         fi
@@ -289,33 +290,34 @@ atualizar_aplicar() {
     ATU_ETAPA="rodando o instalador"
     passo "Rodando o instalador do clone (configuracao e codigo)"
     # O instalador atual pega a trava do programa sozinho; o de uma versao antiga nao a conhece, entao ela e pega aqui.
-    # Na volta ela ja veio de antes da primeira mudanca. Se o comando parar no meio, ela cai com o processo.
+    # Ela ja veio de antes da primeira mudanca. Se o comando parar no meio, ela cai com o processo.
     if _atu_instalador_antigo; then trava_programa_pegar
-    # Ha versoes que tem a trava e nao sabem recebe-la: solta aqui, para o instalador delas pegar a sua.
+    # Ha versoes que tem a trava e nao sabem recebe-la: solta aqui, para o instalador delas pegar a sua, e pega de volta depois.
     elif ! grep -q 'DGCLAW_TRAVA_PROGRAMA_FD' "$ATU_REPO/lib/comum.sh"; then trava_programa_soltar; fi
     if [ "$ATU_VOLTAR_SOZINHO" = 1 ]; then
         # Num subshell o `falha` do instalador so encerra o subshell: quem decide o que fazer e o chamador.
         ( atualizar_rodar_install ) || {
             ATU_INSTALL_FALHOU=1
-            trava_programa_soltar
+            trava_programa_pegar
             return 0
         }
     else
         atualizar_rodar_install
     fi
-    trava_programa_soltar
+    # Continua com ela ate o fim: a imagem, os agentes e a conferencia tambem sao desta atualizacao.
+    trava_programa_pegar
     carregar_env_dgclaw
 
     ATU_ETAPA="reconstruindo a imagem dos agentes"
     passo "Reconstruindo a imagem dos agentes (pode levar de 10 a 20 minutos)"
-    "$DGCLAW_BIN_REAL" "${extra[@]}" imagem construir --agora
+    sem_trava_do_programa "$DGCLAW_BIN_REAL" "${extra[@]}" imagem construir --agora
 
     ATU_ETAPA="recriando os containers dos agentes"
     passo "Recriando o container de cada agente (casa, cofre e rotinas ficam)"
     while IFS= read -r slug; do
         [ -n "$slug" ] || continue
         printf '\n   agente %s\n' "$slug"
-        if ! "$DGCLAW_BIN_REAL" "${extra[@]}" agente recriar "$slug"; then falhou+=" $slug"; ATU_AGENTES_FALHOS+=" $slug"; fi
+        if ! sem_trava_do_programa "$DGCLAW_BIN_REAL" "${extra[@]}" agente recriar "$slug"; then falhou+=" $slug"; ATU_AGENTES_FALHOS+=" $slug"; fi
     done < <(agentes_ler | jq -r '.agentes[] | select(.tipo == "agente") | .slug')
     if [ -n "$falhou" ]; then
         ATU_PROBLEMAS=$((ATU_PROBLEMAS + 1))
@@ -341,7 +343,7 @@ atualizar_checar_vida() {
     local slug runner estado saude
     if [ "$ENSAIO" = 1 ]; then info "[ensaio] rodaria o prumo status e testaria a saude de cada agente"; return 0; fi
     set +e
-    "$DGCLAW_BIN_REAL" status
+    sem_trava_do_programa "$DGCLAW_BIN_REAL" status
     local rc=$?
     set -e
     if [ "$rc" -ne 0 ]; then _atu_problema "o prumo status acusou servico essencial fora do ar (veja as linhas FALHOU acima)"; fi
@@ -674,6 +676,9 @@ atualizar_main() {
     fi
 
     trap _atualizar_ao_sair EXIT
+    # Uma atualizacao, volta ou instalacao por vez, do clone ate a conferencia final: com outra em andamento, para antes de
+    # tocar em qualquer coisa (e na marca da outra). A simulacao nao pega. Cai com o processo.
+    trava_programa_pegar
     # A Sentinela fica parada enquanto este pid existir: no meio da troca os containers parecem quebrados.
     if [ "$ENSAIO" != 1 ]; then printf '%s\n' "$$" >"$DG_LIB/atualizando" 2>/dev/null || true; fi
     if [ "$ATU_MODO" = parecer ]; then printf 'PARECER: leio o que a versao nova muda e registro o seu veredito; nada sera instalado.\n'
@@ -685,8 +690,6 @@ atualizar_main() {
     # Antes de guardar alteracao local, do backup e de restaurar qualquer coisa: o instalador da versao antiga nao
     # faz esta conferencia.
     conferir_pasta_do_programa "$ATU_REPO"
-    # A volta muda o clone e a configuracao: com outra instalacao em andamento, para antes de tocar em qualquer coisa.
-    if [ -n "$voltar" ]; then trava_programa_pegar; fi
     atualizar_checar_clone
 
     if [ -n "$voltar" ]; then atualizar_voltar "$voltar" "$sem_homes" "$mesmo_assim"; return 0; fi
@@ -930,9 +933,6 @@ atualizar_voltar() {
         info "[ensaio] faria um backup do estado de agora; criaria a branch dgclaw-volta-<data> no commit ${commit_alvo:0:10} em $ATU_REPO"
         info "[ensaio] restauraria $b/config.tar.gz (etc/dgclaw) e $b/admin.tar.gz (opt/dgclaw/admin) por cima do que esta aqui, sem apagar arquivos novos"
     else
-        # O --voltar ja chega com ela; a volta automatica pega aqui, antes da primeira mudanca.
-        trava_programa_pegar
-
         ATU_ETAPA="fazendo o backup do estado de agora"
         passo "Fazendo um backup do estado de agora (para poder desfazer o desfazer)"
         backup_agora="$(atualizar_pasta_backup)"

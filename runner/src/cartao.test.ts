@@ -84,6 +84,10 @@ test("caractere invisível e vazio que esconde o resto viram marca, e só o dono
     ["echo \u202e; rm -rf /srv/x", "\\u202e"],
     ["ls\u200b", "\\u200b"],
     ["ls\rrm", "\\u000d"],
+    [`ls${"\u2800".repeat(400)};rm x`, "\\u2800"],
+    ["ls\u3164;rm x", "\\u3164"],
+    ["ls\u200d;rm x", "\\u200d"],
+    ["ls\u{e0041};rm x", "\\ue0041"],
   ]) {
     const c = bash(comando);
     assert.equal(c.completo, false, marca);

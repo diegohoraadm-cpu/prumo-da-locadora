@@ -23,6 +23,7 @@
 # ao `prumo backup` e ao `prumo restaurar`.
 
 ATU_REPO=""
+ATU_RX_CAMINHO='^/[A-Za-z0-9._/+-]+$' # caminho que pode ir para o dgclaw.env
 ATU_ETAPA=""
 ATU_BACKUP=""
 ATU_PROBLEMAS=0
@@ -66,17 +67,19 @@ _atualizar_ao_sair() {
 }
 
 # _atu_sobra_de_volta: uma volta que morreu no meio deixa a copia privada do clone e pode deixar o DGCLAW_REPO apontando para
-# ela. Devolve o lugar do clone da pessoa (a volta o anota em <pasta>/clone) e apaga as sobras. So com a trava do programa:
+# ela. Devolve o que estava anotado antes (a volta o guarda em <pasta>/clone) e apaga as sobras. So com a trava do programa:
 # sem outra atualizacao rodando, nenhuma dessas pastas esta em uso. A simulacao so corrige o que usa, sem gravar.
 _atu_sobra_de_volta() {
     local pasta clone=""
     case "${DGCLAW_REPO:-}" in
         "$DG_OPT"/.dgclaw-volta.*/DG-Claw)
             pasta="${DGCLAW_REPO%/DG-Claw}"
-            if [ -f "$pasta/clone" ] && [ ! -L "$pasta" ]; then clone="$(cat "$pasta/clone")"; fi
+            if [ -f "$pasta/clone" ] && [ ! -L "$pasta" ]; then clone="$(head -n 1 "$pasta/clone")"; fi
+            # O dgclaw.env e lido com `source`: so entra nele caminho simples, como no install.sh.
+            [[ "$clone" =~ $ATU_RX_CAMINHO ]] || clone=""
             aviso "uma volta anterior parou no meio e deixou anotada uma copia no lugar do clone; uso ${clone:-o lugar de sempre}."
             DGCLAW_REPO="$clone"
-            if [ "$ENSAIO" != 1 ] && [ -n "$clone" ]; then definir_linha_env "$DG_ETC/dgclaw.env" DGCLAW_REPO "$clone" 644; fi ;;
+            if [ "$ENSAIO" != 1 ]; then definir_linha_env "$DG_ETC/dgclaw.env" DGCLAW_REPO "$clone" 644; fi ;;
     esac
     [ "$ENSAIO" != 1 ] || return 0
     for pasta in "$DG_OPT"/.dgclaw-volta.*; do
@@ -264,10 +267,12 @@ atualizar_rodar_install() {
         # Uma pasta por execucao (o mktemp cria com modo 700): duas voltas nao apagam a copia uma da outra.
         privada="$(mktemp -d "$DG_OPT/.dgclaw-volta.XXXXXX")" || falha "nao consegui criar a pasta privada da volta em $DG_OPT." \
             "veja a mensagem acima (disco cheio?) e rode de novo."
-        printf '%s\n' "$ATU_REPO" >"$privada/clone"
+        repo_antes="$(_env_de "$DG_ETC/dgclaw.env" DGCLAW_REPO)"
+        # Caminho que o instalador nao registraria (espaco, por exemplo): fica o que estava anotado antes.
+        if [[ "$ATU_REPO" =~ $ATU_RX_CAMINHO ]]; then repo_antes="$ATU_REPO"; fi
+        printf '%s\n' "$repo_antes" >"$privada/clone" # se a volta morrer no meio (_atu_sobra_de_volta)
         publicar_codigo "$ATU_REPO" "$privada/DG-Claw" --exclude=node_modules
         origem="$privada/DG-Claw"
-        repo_antes="$(_env_de "$DG_ETC/dgclaw.env" DGCLAW_REPO)"
     fi
     # O link de primeiro acesso, se o instalador gerar um, e credencial: nao vai para o log.
     set +e
@@ -288,8 +293,6 @@ atualizar_rodar_install() {
             ( proteger_codigo "$DG_APP" ) || { [ "$rc" -ne 0 ] || rc=1; aviso "nao consegui acertar o dono dos arquivos de ${DG_APP#"$R"}; a proxima instalacao faz isso de novo."; }
         fi
         # O instalador anotou a copia como o clone; o clone de verdade continua sendo o da pessoa.
-        # Caminho que o instalador nao registraria (espaco, por exemplo): fica o que estava anotado antes.
-        if [[ "$ATU_REPO" =~ ^[A-Za-z0-9._/+-]+$ ]]; then repo_antes="$ATU_REPO"; fi
         definir_linha_env "$DG_ETC/dgclaw.env" DGCLAW_REPO "$repo_antes" 644
         rm -rf "$privada"
     fi

@@ -51,7 +51,8 @@ const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20
 // Nome com mais de 200 caracteres conta sempre como segredo: procurar a palavra-chave dentro dele custaria caro.
 // O valor entre aspas vai até a aspa que fecha, mesmo linhas abaixo, ou até o fim do texto.
 const NOME = /(?:(?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]{0,200}|(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]{200,})\\{0,8}["']?\s*[=:]\s*/gi;
-const VALOR = /\[segredo oculto\]|(?<barras>\\{1,8})(?<aspa>["'])(?:[^\n]*?(?<!\\)\k<barras>\k<aspa>|[^\n]*)|"(?:\\[\s\S]|[^"\\])*(?:"|\\?$)|'(?:\\[\s\S]|[^'\\])*(?:'|\\?$)|[^\s"'&;|]+/giy;
+const VALOR = /\[segredo oculto\]|(?<barras>\\{1,8})(?<aspa>["'])(?:[^\n]*?(?<!\\)\k<barras>\k<aspa>|[^\n]*)|"(?:[^"\\]+|\\[\s\S])*(?:"|\\?$)|'(?:[^'\\]+|\\[\s\S])*(?:'|\\?$)|[^\s"'&;|]+/giy;
+const PALAVRA_ABERTA = /[\s(=,](["'])[^\s"']{0,60}$/;
 
 const COM_NOME = new Set([COOKIE, AUTORIZACAO]); // o nome fica no grupo 1, à vista
 
@@ -70,6 +71,11 @@ function mascarar(texto) {
   for (const m of t.matchAll(NOME)) {
     const inicio = m.index + m[0].length;
     if (inicio < lido) continue;
+    // `grep "token=" arquivo`: esta aspa fecha a que abriu a palavra, não abre um valor. Só na forma inequívoca; na dúvida, esconde.
+    if (/^["'](?:[\s);|&]|$)/.test(t.slice(inicio, inicio + 2)) && !/["']/.test(m[0])) {
+      const abriu = PALAVRA_ABERTA.exec(t.slice(Math.max(0, m.index - 80), m.index));
+      if (abriu && abriu[1] === t[inicio]) continue;
+    }
     VALOR.lastIndex = inicio;
     const valor = VALOR.exec(t);
     if (!valor) continue;

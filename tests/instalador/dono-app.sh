@@ -407,6 +407,30 @@ ANTIGO
     afirma "e o registro anterior fica" igual "$(cat "$e/dgclaw.env")" "DGCLAW_REPO=/root/DG-Claw"
 }
 
+caso_dono_app_volta_que_morreu_no_meio_so_registra_caminho_simples() {
+    novo_cenario
+    local opt="$RAIZ/opt/dgclaw" e="$RAIZ/etc/dgclaw" sobra caminho
+    mkdir -p "$opt" "$e"; sobra="$opt/.dgclaw-volta.morta"
+    # shellcheck disable=SC2317 # chamada pelo afirma
+    _retoma() {
+        mkdir -p "$sobra/DG-Claw"; printf '%s\n' "$1" >"$sobra/clone"; printf 'OUTRA=fica\nDGCLAW_REPO=%s\n' "$sobra/DG-Claw" >"$e/dgclaw.env"
+        # shellcheck disable=SC2016 # os $ sao do bash -c
+        env -i "${ENV_BASE[@]}" bash -c 'set -euo pipefail; . "$1/lib/comum.sh"; . "$1/lib/backup.sh"; . "$1/lib/atualizar.sh"
+            ENSAIO=0; DGCLAW_REPO="$2/DG-Claw"; _atu_sobra_de_volta' _ "$REPO" "$sobra" >"$SAIDA" 2>&1
+    }
+    afirma "caminho simples" _retoma /srv/clone
+    afirma "volta para o registro" tem "$e/dgclaw.env" "DGCLAW_REPO=/srv/clone"
+    # shellcheck disable=SC2016 # texto literal
+    for caminho in '/root/Meu Drive/clone' "/srv/x;touch $TMP/invadiu" "/srv/\$(touch $TMP/invadiu)" relativo ''; do
+        afirma "termina com '$caminho'" _retoma "$caminho"
+        afirma "e grava a linha vazia" igual "$(cat "$e/dgclaw.env")" "$(printf 'OUTRA=fica\nDGCLAW_REPO=')"
+        # shellcheck disable=SC1091
+        ( . "$e/dgclaw.env" ) >/dev/null 2>&1
+        nega "nada foi executado ao ler o arquivo" test -e "$TMP/invadiu"
+        nega "sem a sobra" test -e "$sobra"
+    done
+}
+
 caso_dono_app_voltar_segura_a_trava_enquanto_o_instalador_antigo_roda() {
     _sem_root && return 0
     novo_cenario

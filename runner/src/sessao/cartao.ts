@@ -23,14 +23,14 @@ const FORA_DO_SANDBOX = "(executar fora do sandbox)\n";
 const texto = (v: unknown): string => (typeof v === "string" ? v : "");
 const umaLinha = (v: string): string => v.replace(/\s+/g, " ").trim();
 
-// Controle, direção do texto e largura zero: não aparecem na tela ou mostram o comando em outra ordem.
+// Controle, direção do texto, largura zero e letras vazias (o que junta partes de um emoji pode): não aparecem na tela ou mostram o comando em outra ordem.
 // eslint-disable-next-line no-control-regex
-const INVISIVEIS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
+const INVISIVEIS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u180b-\u180e\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u2069\u2800\u3164\ufeff\uffa0\u{e0000}-\u{e007f}]|\u200d(?!\p{Extended_Pictographic})/gu;
 
 /** Mostra o que a tela não mostraria: caractere invisível, e vazio que empurra o resto para fora da área visível. */
 function semDisfarce(v: string): string {
   return v
-    .replace(INVISIVEIS, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
+    .replace(INVISIVEIS, (c) => `\\u${c.codePointAt(0)!.toString(16).padStart(4, "0")}`)
     .replace(/\n(?:[^\S\n]*\n){4,}/g, (e) => `\n(${e.split("\n").length - 2} linhas em branco)\n`)
     .replace(/[^\S\n]{40,}/g, (e) => `(${e.length} espaços)`);
 }

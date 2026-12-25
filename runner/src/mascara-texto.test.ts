@@ -64,6 +64,19 @@ test("valor em várias linhas e nome enorme não escapam", () => {
   assert.ok(mascararTexto(`export PASSWORD="abc\n${F}"; ls`, []).endsWith("; ls"));
 });
 
+test("aspa que fecha a palavra não esconde o resto do comando; na dúvida, esconde", () => {
+  for (const texto of ['grep -n "token=" a.txt\nrm -rf /srv/x', "grep 'password=' a.txt; rm -rf /srv/x", 'x=$(grep "^GROQ_TOKEN=" a); echo "$x"']) {
+    assert.equal(mascararTexto(texto, []), texto);
+    assert.equal(web.mascarar(texto), texto);
+  }
+  for (const texto of [`curl -d "token="${F}`, `echo don't; PASSWORD='${F} ${F}'`, `x "a token="${F} b"`, `"token": " ${F}"`, `token=" ${F}"`, `echo " token=" ${F}"`]) {
+    const r = mascararTexto(texto, []);
+    assert.equal(r.includes("Ficticio0"), false, r);
+    assert.equal(web.mascarar(texto), r);
+  }
+  assert.ok(web.mascarar(`password="${"linha\n".repeat(3_000_000)}`).length < 100, "texto gigante não estoura a pilha");
+});
+
 test("jwt com cabeçalho longo (certificado dentro) some", () => {
   const parte = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const jwt = `${parte({ alg: "RS256", x5c: ["A".repeat(9_000)] })}.${parte({ sub: "teste" })}.Ficticio0`;

@@ -393,6 +393,12 @@ try {
     sessoes.get('card-w1').status = 'waiting_input';
     const itemDe = async () => (await lerJson(await p.pedir('/api/sessoes?grupo=todos'))).json.itens.find((x) => x.id === 'card-w1');
     ok((await itemDe()).sem_pedido === false, 'runner antigo, sem pendentePermissao: segue com botões');
+    const antesDoClique = achar('POST', /card-w1\/permissao/).length;
+    const outro = await subirPainel(portaRunner, {}); // painel próprio: não gasta o limite de pedidos por minuto do principal
+    servidores.push(outro);
+    const velho = await lerJson(await outro.json('/api/sessoes/card-w1/decidir', { acao: 'aprovar', pedido_id: 'ped-de-antes' }));
+    outro.parar();
+    ok(velho.status === 409 && achar('POST', /card-w1\/permissao/).length === antesDoClique, 'cartão com identidade e runner antigo: 409, nada enviado');
     sessoes.get('card-w1').pendentePermissao = { pedido: 'ped-1', ferramenta: 'Bash', titulo: 'Limpa o build', comando: 'rm -r ./build\n<b>x</b>', pasta: '/home/agente/outro' };
     const item = await itemDe();
     ok(item.pedido_id === 'ped-1' && item.sem_pedido === false, 'a tela recebe a identidade do pedido');

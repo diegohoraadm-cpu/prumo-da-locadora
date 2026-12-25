@@ -863,7 +863,7 @@ atualizar_baixar() {
         "volte para a branch principal: cd $ATU_REPO && git switch main (ou rode com --sem-baixar se atualizou os arquivos a mao). O backup ja foi feito."
     _git rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1 \
         || falha "a branch '$ramo' do clone nao acompanha nenhuma branch remota." \
-                 "diga qual: cd $ATU_REPO && git branch --set-upstream-to=origin/$ramo $ramo (ou use --sem-baixar). O backup ja foi feito; nada mais foi mudado."
+                 "volte para a branch principal: cd $ATU_REPO && git switch main (ou use --sem-baixar). O backup ja foi feito; nada mais foi mudado."
     antes="$(_git rev-parse HEAD)"
     _git fetch >/dev/null 2>&1 \
         || falha "o 'git fetch' falhou em $ATU_REPO (sem internet, ou o GitHub nao respondeu)." \
@@ -909,7 +909,7 @@ atualizar_segundo_plano() {
 
 # atualizar_voltar <backup> <sem-homes> <mesmo-assim>
 atualizar_voltar() {
-    local b="$1" sem_homes="$2" mesmo_assim="$3" commit_alvo ramo_novo extras="" backup_agora log_arq resumo_arq
+    local b="$1" sem_homes="$2" mesmo_assim="$3" commit_alvo ramo_novo segue extras="" backup_agora log_arq resumo_arq
     # A volta devolve o commit e o estado de assinatura que estao no backup: nao se aplica a conferencia da atualizacao.
     ATU_ASSINATURA=""; ASS_DESTINO=""
     ATU_ETAPA="conferindo o backup a restaurar"
@@ -942,9 +942,13 @@ atualizar_voltar() {
         ATU_ETAPA="voltando o clone ao commit do backup"
         passo "Voltando o clone para o commit ${commit_alvo:0:10}"
         ramo_novo="dgclaw-volta-$(date +%Y%m%d-%H%M%S)"
+        # A branch da volta acompanha a mesma de antes: sem isso, a proxima atualizacao nao teria de onde baixar.
+        segue="$(_git rev-parse --abbrev-ref '@{u}' 2>/dev/null)" || segue=origin/main
         _git checkout -b "$ramo_novo" "$commit_alvo" >/dev/null 2>&1 \
             || falha "o 'git checkout -b $ramo_novo $commit_alvo' falhou em $ATU_REPO." \
                      "veja a mensagem do git: cd $ATU_REPO && git checkout -b $ramo_novo $commit_alvo. Nada foi restaurado ainda; o backup de agora esta em $backup_agora."
+        _git branch --set-upstream-to="$segue" "$ramo_novo" >/dev/null 2>&1 \
+            || aviso "nao consegui ligar a branch $ramo_novo a $segue. Antes da proxima atualizacao, rode: cd $ATU_REPO && git switch main"
         ok "clone na branch $ramo_novo (a branch de antes continua la; para voltar a ela: git switch <nome>)"
 
         ATU_ETAPA="restaurando a configuracao e o Admin"

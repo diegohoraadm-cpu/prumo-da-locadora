@@ -23,27 +23,36 @@ const PADROES: RegExp[] = [
   /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/g,
   /\b[a-z][a-z0-9+.\-]{0,20}:\/\/[^\s:/?#@'"<>]+:[^\s@/?#'"<>]+@[^\s'"<>]+/gi,
   /dgc_[A-Za-z0-9_-]{16,}/g,
-  /eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g,
+  /eyJ[A-Za-z0-9_-]{6,1000}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g,
 ];
-const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
-const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=][ \t]{0,20}\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
-const ATRIBUICAO = /((?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]*\\{0,8}["']?\s*[=:]\s*)(\[segredo oculto\]|(?<barras>\\{1,8})(?<aspa>["'])(?:[^\n]*?(?<!\\)\k<barras>\k<aspa>|[^\n]*)|"(?:\\.|[^"\\\n])*(?:"|$|(?=\n))|'(?:\\.|[^'\\\n])*(?:'|$|(?=\n))|[^\s"'&;|]+)/gi;
+const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20})[^\r\n]+/gi;
+const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
+const NOME = /(?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]{0,200}\\{0,8}["']?\s*[=:]\s*/gi;
+const VALOR = /\[segredo oculto\]|(?<barras>\\{1,8})(?<aspa>["'])(?:[^\n]*?(?<!\\)\k<barras>\k<aspa>|[^\n]*)|"(?:\\.|[^"\\\n])*(?:"|$|(?=\n))|'(?:\\.|[^'\\\n])*(?:'|$|(?=\n))|[^\s"'&;|]+/giy;
 
-export const REGRAS: RegExp[] = [...PADROES, COOKIE, AUTORIZACAO, ATRIBUICAO];
+export const REGRAS: RegExp[] = [...PADROES, COOKIE, AUTORIZACAO, NOME, VALOR];
 
 /** Onde a máscara esconde o texto: [início, fim), em ordem e sem cruzar. Acha todos os trechos no texto original e junta os
  *  que se cruzam: trocar um por vez deixaria o primeiro `[segredo oculto]` quebrar o formato que a regra seguinte procura. */
 export function trechosOcultos(texto: string, conhecidos: Iterable<string>): [number, number][] {
   const trechos = trechosConhecidos(texto, conhecidos);
-  // Cookie, autorização e atribuição têm o nome no grupo 1, que continua à vista.
-  for (const regra of REGRAS) {
-    const temNome = regra === COOKIE || regra === AUTORIZACAO || regra === ATRIBUICAO;
+  // Cookie e autorização têm o nome no grupo 1, que continua à vista.
+  for (const regra of [...PADROES, COOKIE, AUTORIZACAO]) {
+    const temNome = regra === COOKIE || regra === AUTORIZACAO;
     for (const m of texto.matchAll(regra)) trechos.push([m.index + (temNome ? m[1].length : 0), m.index + m[0].length]);
   }
-  // De novo com as chaves já achadas trocadas por ';' (mesmo comprimento): em `token=<chave>,senha: x`, o valor da primeira
-  // atribuição levaria junto o nome da segunda, e o valor dela ficaria à vista.
-  const semChaves = PADROES.reduce((v, regra) => v.replace(regra, (m) => ";".repeat(m.length)), texto);
-  for (const m of semChaves.matchAll(ATRIBUICAO)) trechos.push([m.index + m[1].length, m.index + m[0].length]);
+  // NOME=valor: acha os nomes primeiro e lê o valor de cada um, então um nome dentro do valor do anterior também conta
+  // (`token=x,senha: y`). Nome dentro de um trecho já lido não abre outro: o custo cresce com o tamanho, não com o quadrado.
+  let lido = 0;
+  for (const m of texto.matchAll(NOME)) {
+    const inicio = m.index + m[0].length;
+    if (inicio < lido) continue;
+    VALOR.lastIndex = inicio;
+    const valor = VALOR.exec(texto);
+    if (!valor) continue;
+    lido = inicio + valor[0].length;
+    trechos.push([inicio, lido]);
+  }
   trechos.sort((a, b) => a[0] - b[0]);
   const juntos: [number, number][] = [];
   for (const [de, ate] of trechos) {

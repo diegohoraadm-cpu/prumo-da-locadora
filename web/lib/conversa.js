@@ -741,6 +741,10 @@ function criarConversa({ config, runner, leitor, leitorRollout, midia, log, agor
     if (e.estado.status !== 'waiting_input') {
       return erro(409, `${agente.nome} não está esperando permissão agora (estado: ${e.estado.status}). Provavelmente o pedido já foi resolvido. Atualize a conversa.`, { estado: e.estado.status });
     }
+    if (pedidoId && !('pendentePermissao' in e.estado)) {
+      // O cartão é de um runner novo e agora responde um antigo (volta de versão): ele ignora o "pedido" e aprovaria o que estiver aberto.
+      return erro(409, `O pedido que a tela mostra não é mais o que ${agente.nome} espera. Atualize a conversa e decida de novo. Nada foi enviado.`, { codigo: 'PERMISSAO_DIFERENTE' });
+    }
     const r = await runner.pedir(agente, 'POST', `/api/agents/${encodeURIComponent(agente.agente_id)}/permissao`, {
       // O pedido só vai quando o cliente mandou: preenchê-lo aqui anularia a conferência do runner.
       decisao, ...(toolUseId && { tool_use_id: toolUseId }), ...(pedidoId && { pedido: pedidoId }),

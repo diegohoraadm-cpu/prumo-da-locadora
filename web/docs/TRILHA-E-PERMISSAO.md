@@ -36,9 +36,10 @@ fica esperando a decisão. A atividade traz `alerta: "permissao"`, `acao: "esper
 `tool_use_id`, que pode ser `null`, e `pasta` só vem quando o runner a informa) e `pedido_id`, a identidade do pedido.
 `titulo`, `comando` (até 8000 caracteres, com "… (cortado)" quando corta) e `pasta` chegam prontos e mascarados do
 runner; o Web passa a máscara de novo. Um `Bash` pedido fora do sandbox
-começa com a linha `(executar fora do sandbox)`. Só `Bash` e as edições de arquivo mostram o
-conteúdo do pedido: na edição, o texto que sai e o que entra, com a mesma máscara e o mesmo corte. Das outras ferramentas (MCP, por exemplo) vão os nomes dos campos, sem os valores, e `id` vem
-`null`: só o dono decide. Vale o mesmo para um pedido cortado ou sem o campo que diz o que muda, para o que depende de uma pasta de trabalho que não foi informada e para aquele em que a máscara escondeu algum trecho (o cartão avisa na primeira linha). O cartão mostra o comando e, embaixo, a pasta. Vale igual para a conversa
+começa com a linha `(executar fora do sandbox)`. Só `Bash` mostra o
+conteúdo do pedido. Da mudança em arquivo vão o caminho e o tamanho, sem o texto, que pode trazer uma senha que a máscara não reconhece, e `id` vem
+`null`. Das outras ferramentas (MCP, por exemplo) vão os nomes dos campos, sem os valores, e `id` vem
+`null`: só o dono decide. Vale o mesmo para um comando cortado, para o que depende de uma pasta de trabalho que não foi informada e para aquele em que a máscara escondeu algum trecho (o cartão avisa na primeira linha). O cartão mostra o comando e, embaixo, a pasta. Vale igual para a conversa
 principal e para um subagente.
 
 A conversa mostra o cartão "O agente está esperando a sua permissão" com os botões Aprovar e Negar. Com vários

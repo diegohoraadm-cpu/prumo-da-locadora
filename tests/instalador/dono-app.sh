@@ -273,6 +273,15 @@ caso_dono_app_npm_que_falha_mantem_a_instalada() {
         afirma "o programa anterior continua, com as dependencias" igual "$(cat "$app/marca" "$app/web/node_modules/dep/i.js" | tr '\n' ' ')" "antes antes "
         afirma "sem pasta de trabalho sobrando" igual "$(find "$RAIZ/opt/dgclaw" -name '.dgclaw-troca-*')" ""
     done
+    # shellcheck disable=SC2034 # idem
+    EXTRA_ENV=()
+    mv "$FALSO/runner" "$TMP/runner-guardado"
+    nega "uma copia sem a pasta runner para a instalacao" instalacao_basica
+    afirma "diz o que falta" tem "$SAIDA" "a pasta runner/"
+    afirma "e o programa anterior continua" test -f "$app/marca"
+    mv "$TMP/runner-guardado" "$FALSO/runner"
+    # shellcheck disable=SC2034 # idem
+    EXTRA_ENV=("PATH=$TMP/ruim:$AQUI/stubs:/usr/bin:/bin")
     # Com o npm bom, a nova entra ja com o que ele instalou, tudo do root.
     printf '#!/bin/sh\nmkdir -p node_modules/nova && echo x >node_modules/nova/i.js && chown -R 12345 node_modules && chmod -R g+w node_modules\n' >"$TMP/ruim/npm"
     afirma "depois instala" instalacao_basica

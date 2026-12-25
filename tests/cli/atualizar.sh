@@ -436,6 +436,12 @@ igual "arquivos do aluno intactos depois de voltar" "" "$(diff "$TMP/antes.txt" 
 igual "o --voltar fez um backup do estado de antes (3 backups)" "3" "$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d | wc -l)"
 afirma "um dos backups tem o motivo antes-de-voltar" grep -rqx 'motivo=antes-de-voltar' "$BACKUPS"
 afirma "reconstruiu a imagem ao voltar" grep -q '^podman build ' "$STUB_LOG"
+igual "a branch da volta acompanha a do GitHub" "origin/main" "$(git -C "$CLONE" rev-parse --abbrev-ref '@{u}')"
+dgclaw atualizar --simular >"$TMP/o6b.txt" 2>&1
+afirma "e a proxima atualizacao enxerga a versao nova" grep -qx "DESTINO=$COMMIT_V2" "$TMP/o6b.txt"
+parecer_segura
+dgclaw atualizar --ok-do-dono >"$TMP/o6c.txt" 2>&1; igual "a atualizacao seguinte a uma volta termina" "0" "$?"
+igual "e instala a versao nova" "$COMMIT_V2" "$(git -C "$CLONE" rev-parse HEAD)"
 nega "backup inexistente e recusado" dgclaw atualizar --voltar "$TMP/nao-existe"
 
 echo "a conferencia pega um instalador que apaga uma chave e a atualizacao volta sozinha"

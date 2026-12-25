@@ -108,6 +108,13 @@ export function aplicarEvento(s: Sessao, payload: PayloadDeEvento, responder: Re
       sessionId: payload.sessionId,
       previousSessionId: s.estado.sessionId ?? s.estado.previousSessionId ?? null,
     });
+    // O que a conversa anterior pediu não pode aparecer como pedido desta: volta para o terminal.
+    s.usosRecentes.clear();
+    if (s.pedidosDePermissao.length) {
+      s.esperaNoTerminalEm = Date.now();
+      if (s.pedidosDePermissao.some((p) => p.subagentId)) s.esperaDeSubagente = true;
+      retirarPedidos(s, () => true, "runner:a conversa mudou");
+    }
   }
 
   conferirDialogosNaTela(s);
@@ -426,6 +433,12 @@ function registrarPedido(s: Sessao, payload: PayloadDeEvento, responder: Respond
   if (lista.length >= PEDIDOS_DE_PERMISSAO_MAX) {
     log.aviso(s.a("hook"), `${PEDIDOS_DE_PERMISSAO_MAX} pedidos de permissão abertos: o novo não foi anotado; responder o diálogo pelo terminal`);
     esperarNoTerminal(s, "hook:PermissionRequest além do teto", !!payload.subagentId);
+    return null;
+  }
+  // Aqui só chega diferente o de um subagente: o da principal já teria trocado a conversa viva.
+  if (payload.sessionId && s.estado.sessionId && payload.sessionId !== s.estado.sessionId) {
+    log.aviso(s.a("hook"), "pedido de permissão de um subagente de outra conversa: não vai para o cartão desta; responder o diálogo pelo terminal");
+    esperarNoTerminal(s, "hook:PermissionRequest de outra conversa", true);
     return null;
   }
   if (payload.toolInput === null) {

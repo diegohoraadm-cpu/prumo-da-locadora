@@ -23,7 +23,7 @@ const PADROES = [
   /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/g,
   /\b[a-z][a-z0-9+.\-]{0,20}:\/\/[^\s:/?#@'"<>]+:[^\s@/?#'"<>]+@[^\s'"<>]+/gi,
   /dgc_[A-Za-z0-9_-]{16,}/g,                                                 // chave de API do Prumo da Locadora
-  /eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g,                    // JWT
+  /eyJ[A-Za-z0-9_-]{6,1000}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g,                    // JWT
 ];
 
 // Dados de pessoas e identificadores longos. Ficam fora de PADROES porque a trilha mostra comandos e
@@ -42,15 +42,16 @@ const PADROES_DADOS = [
 // Começa na palavra-chave (sem \w* antes dela): o prefixo do nome continua no texto e o custo deixa de crescer com o tamanho da linha.
 // Aspas com barra na frente são JSON dentro de JSON: o valor vai até a aspa com o mesmo número de barras ou, sem ela, até o fim da linha.
 // Cabeçalho Cookie/Set-Cookie, também como chave de JSON (`"Cookie": "..."`): o nome fica, o valor inteiro (vários pares separados por ';') sai escondido.
-const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
+const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:\s{0,20})[^\r\n]+/gi;
 
 // Authorization e Proxy-Authorization: o esquema e a credencial saem juntos. Esquema desconhecido ou valor em várias
 // partes (Digest, por exemplo) esconde o resto da linha.
-const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=][ \t]{0,20}\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
+const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=]\s{0,20}\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
 
-const ATRIBUICAO = /((?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]*\\{0,8}["']?\s*[=:]\s*)(\[segredo oculto\]|(?<barras>\\{1,8})(?<aspa>["'])(?:[^\n]*?(?<!\\)\k<barras>\k<aspa>|[^\n]*)|"(?:\\.|[^"\\\n])*(?:"|$|(?=\n))|'(?:\\.|[^'\\\n])*(?:'|$|(?=\n))|[^\s"'&;|]+)/gi;
+const NOME = /(?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]{0,200}\\{0,8}["']?\s*[=:]\s*/gi;
+const VALOR = /\[segredo oculto\]|(?<barras>\\{1,8})(?<aspa>["'])(?:[^\n]*?(?<!\\)\k<barras>\k<aspa>|[^\n]*)|"(?:\\.|[^"\\\n])*(?:"|$|(?=\n))|'(?:\\.|[^'\\\n])*(?:'|$|(?=\n))|[^\s"'&;|]+/giy;
 
-const COM_NOME = new Set([COOKIE, AUTORIZACAO, ATRIBUICAO]); // o nome fica no grupo 1, à vista
+const COM_NOME = new Set([COOKIE, AUTORIZACAO]); // o nome fica no grupo 1, à vista
 
 /** Acha todos os trechos no texto original, junta os que se cruzam e só então troca, igual a runner/src/mascara-texto.ts: trocar
  *  uma regra por vez deixaria o primeiro `[segredo oculto]` quebrar o formato que a regra seguinte procura. */
@@ -61,10 +62,18 @@ function mascarar(texto) {
   for (const regra of [...PADROES, ...COM_NOME]) {
     for (const m of t.matchAll(regra)) trechos.push([m.index + (COM_NOME.has(regra) ? m[1].length : 0), m.index + m[0].length]);
   }
-  // De novo com as chaves já achadas trocadas por ';' (mesmo comprimento): em `token=<chave>,senha: x`, o valor da primeira
-  // atribuição levaria junto o nome da segunda, e o valor dela ficaria à vista.
-  const semChaves = PADROES.reduce((v, regra) => v.replace(regra, (m) => ';'.repeat(m.length)), t);
-  for (const m of semChaves.matchAll(ATRIBUICAO)) trechos.push([m.index + m[1].length, m.index + m[0].length]);
+  // NOME=valor: acha os nomes primeiro e lê o valor de cada um, então um nome dentro do valor do anterior também conta
+  // (`token=x,senha: y`). Nome dentro de um trecho já lido não abre outro: o custo cresce com o tamanho, não com o quadrado.
+  let lido = 0;
+  for (const m of t.matchAll(NOME)) {
+    const inicio = m.index + m[0].length;
+    if (inicio < lido) continue;
+    VALOR.lastIndex = inicio;
+    const valor = VALOR.exec(t);
+    if (!valor) continue;
+    lido = inicio + valor[0].length;
+    trechos.push([inicio, lido]);
+  }
   trechos.sort((a, b) => a[0] - b[0]);
   let r = '';
   let fim = 0;
@@ -83,6 +92,6 @@ function mascararDados(texto) {
 }
 
 // O runner aplica as mesmas regras ao cartão de permissão (runner/src/mascara-texto.ts), e um teste de lá compara as listas.
-const REGRAS = [...PADROES, COOKIE, AUTORIZACAO, ATRIBUICAO];
+const REGRAS = [...PADROES, COOKIE, AUTORIZACAO, NOME, VALOR];
 
 module.exports = { mascarar, mascararDados, OCULTO, REGRAS };

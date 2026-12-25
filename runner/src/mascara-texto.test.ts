@@ -43,10 +43,24 @@ test("senha em JSON dentro de JSON some, em qualquer nível, e o campo seguinte 
   assert.equal(mascararTexto(`{"password":"abc\\"${F}"}`, []).includes("Ficticio0"), false);
   assert.equal(mascararTexto(`{\\"password\\":\\"${F}`, []).includes("Ficticio0"), false, "sem a aspa que fecha");
   assert.ok(mascararTexto(`{\\"token\\":\\"${F}\\",\\"nome\\":\\"ana\\"}`, []).endsWith(`,\\"nome\\":\\"ana\\"}`));
-  const hostil = 'token=\\\\"'.repeat(50_000);
-  const t0 = Date.now();
-  mascararTexto(hostil, []);
-  assert.ok(Date.now() - t0 < 2_000, "o custo não pode explodir com o tamanho");
+});
+
+test("nome dentro do valor do anterior e cabeçalho com o valor na linha de baixo", () => {
+  for (const texto of [`token=valorTeste,senha: ${F}`, `token=a:senha: ${F}`, `token=senha:"${F}"`, `{"Cookie":\n "sid=${F}"}`, `{"Authorization":\n  "Basic ${F}"}`]) {
+    const r = mascararTexto(texto, []);
+    assert.equal(r.includes("Ficticio0"), false, r);
+    assert.equal(web.mascarar(texto), r);
+  }
+});
+
+test("texto grande e repetitivo não prende o runner", () => {
+  for (const pedaco of ["token", "token=", 'token=\\\\"', "eyJ", "token ", "Cookie:", "Authorization", "senha='", "a://"]) {
+    const texto = pedaco.repeat(Math.ceil(200_000 / pedaco.length));
+    const t0 = Date.now();
+    mascararTexto(texto, []);
+    web.mascarar(texto);
+    assert.ok(Date.now() - t0 < 3_000, `${pedaco}: ${Date.now() - t0} ms`);
+  }
 });
 
 test("cookie com aspas escapadas ou coladas não expõe o que vem depois", () => {

@@ -730,6 +730,10 @@ function registrar(router, { CONFIG }) {
     if (it.grupo !== 'esperando_voce') {
       throw new ErroLocal(409, `A sessão ${id} não tem pedido esperando decisão agora (estado: ${it.estado}).`, { como_resolver: 'Recarregue a lista: o pedido pode já ter sido decidido.', code: 'SEM_PEDIDO' });
     }
+    if (typeof d.pedido_id === 'string' && d.pedido_id && !it.pedido_id) {
+      // cartão de um runner novo, e o de agora não identifica o pedido: ele aprovaria o que estiver aberto
+      throw new ErroLocal(409, `O pedido que a tela mostra não é mais o que a sessão ${id} espera.`, { como_resolver: 'Recarregue a lista e decida de novo. Nada foi enviado.', code: 'PERMISSAO_DIFERENTE' });
+    }
     await runner('POST', `/api/agents/${encodeURIComponent(id)}/permissao`, {
       // só o pedido que a tela mostrou; sem ele o runner recusa
       decisao: d.acao, ...(typeof d.pedido_id === 'string' && d.pedido_id && { pedido: d.pedido_id }),

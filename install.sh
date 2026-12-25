@@ -269,10 +269,10 @@ npm_em() {
 # preparar_dependencias <pasta do programa>: o que o npm instala e compila, ainda na copia nova (publicar_codigo).
 preparar_dependencias() {
     if fonte_tem web/package.json; then npm_em "$1/web" ci --omit=dev || return 1; fi
-    if fonte_tem runner/package.json; then
-        npm_em "$1/runner" ci || return 1
-        npm_em "$1/runner" run build || return 1
-    fi
+    [ "$ENSAIO" = 1 ] || [ -f "$1/runner/package.json" ] || falha "a pasta runner/ (o programa que roda cada agente) nao esta neste repositorio." \
+        "atualize o repositorio (git pull) e rode ./install.sh de novo."
+    npm_em "$1/runner" ci || return 1
+    npm_em "$1/runner" run build || return 1
 }
 
 criar_pasta() { executar install -d -m "$1" "$2"; }

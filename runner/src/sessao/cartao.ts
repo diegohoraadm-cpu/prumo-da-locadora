@@ -14,6 +14,8 @@ const TITULO_MAX = 140;
 const COMANDO_MAX = 8_000;
 const PASTA_MAX = 500;
 const PARTE_OCULTA = "(há um trecho escondido aqui, por parecer senha ou chave. Se você não sabe o que é, negue e peça ao agente para explicar ou refazer sem ele)\n";
+const GRANDE_DEMAIS = "(texto grande demais para mostrar aqui)";
+const TEXTO_MAX = 64_000;
 const SEM_PASTA = "(a pasta de trabalho não foi informada: este pedido pode mexer em outro lugar)\n";
 const FORA_DO_SANDBOX = "(executar fora do sandbox)\n";
 
@@ -22,7 +24,8 @@ const umaLinha = (v: string): string => v.replace(/\s+/g, " ").trim();
 
 export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unknown, segredos: string[]): TextoDoCartao {
   // Máscara antes do corte: cortar primeiro deixaria metade de um segredo à mostra.
-  const oculta = (v: string): string => mascararTexto(v, segredos);
+  // Texto enorme nem passa por ela: o runner atende uma coisa por vez, e o cartão o cortaria de qualquer jeito.
+  const oculta = (v: string): string => (v.length > TEXTO_MAX ? GRANDE_DEMAIS : mascararTexto(v, segredos));
   const curto = (v: string, max: number): string => (v.length > max ? `${v.slice(0, max - 1)}…` : v);
   const pasta = oculta(texto(cwd));
   // Recebe o texto bruto e só aqui o esconde e corta. Qualquer trecho escondido ou cortado deixa o cartão incompleto: pode ter
@@ -31,8 +34,9 @@ export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unkno
   const temPasta = texto(cwd).startsWith("/");
   const cartao = (titulo: string, bruto: string, alcance = "", dependeDaPasta = true): TextoDoCartao => {
     const semPasta = dependeDaPasta && !temPasta;
-    const escondeu = oculta(bruto) !== bruto || pasta !== texto(cwd);
-    const comando = (semPasta ? SEM_PASTA : "") + alcance + (escondeu ? PARTE_OCULTA : "") + oculta(bruto);
+    const visivel = oculta(bruto);
+    const escondeu = visivel !== bruto || pasta !== texto(cwd);
+    const comando = (semPasta ? SEM_PASTA : "") + alcance + (escondeu ? PARTE_OCULTA : "") + visivel;
     return {
       titulo: curto(umaLinha(oculta(titulo)), TITULO_MAX),
       comando: comando.length > COMANDO_MAX ? `${comando.slice(0, COMANDO_MAX)}… (cortado)` : comando,
@@ -47,34 +51,21 @@ export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unkno
     return cartao(texto(i.description).trim() || bruto, bruto, i.dangerouslyDisableSandbox === true ? FORA_DO_SANDBOX : "");
   }
   if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(ferramenta)) {
+    // Só o arquivo e o tamanho: o texto pode trazer uma senha sem nome ao lado, que a máscara não reconhece. Como duas mudanças
+    // diferentes dão o mesmo cartão, só o dono decide.
     const arquivo = texto(i.file_path) || texto(i.notebook_path) || "(arquivo não informado)";
     const titulo = `${ferramenta === "Write" ? "gravar" : "editar"} ${arquivo}`;
-    // O conteúdo vai no cartão (escondido e cortado como o de um comando): só com o tamanho, duas gravações diferentes dariam
-    // o mesmo cartão. Faltou um campo que diz o que muda, o cartão fica incompleto.
-    const ehTroca = ferramenta === "Edit" || ferramenta === "MultiEdit";
-    const varias = ferramenta === "MultiEdit" && Array.isArray(i.edits);
-    const trocas = (varias ? i.edits : [i]) as Array<Record<string, unknown> | null>;
-    const novo = ferramenta === "NotebookEdit" ? i.new_source : i.content;
-    const exclui = ferramenta === "NotebookEdit" && i.edit_mode === "delete";
-    const detalhe = varias
-      ? `${trocas.length} trocas`
-      : ehTroca
-        ? `troca de ${texto(i.old_string).length} por ${texto(i.new_string).length} caracteres`
-        : `${texto(novo).length} caracteres`;
-    const modo = i.replace_all === true || (varias && trocas.some((e) => e?.replace_all === true))
+    const detalhe = Array.isArray(i.edits)
+      ? `${i.edits.length} trocas`
+      : typeof i.new_string === "string"
+        ? `troca de ${texto(i.old_string).length} por ${i.new_string.length} caracteres`
+        : `${(texto(i.content) || texto(i.new_source)).length} caracteres`;
+    const modo = i.replace_all === true || (Array.isArray(i.edits) && i.edits.some((e) => e?.replace_all === true))
       ? ", todas as ocorrências"
       : ferramenta === "NotebookEdit"
         ? `, ${{ delete: "exclui", insert: "insere" }[texto(i.edit_mode)] ?? "troca"} a célula ${umaLinha(texto(i.cell_id)) || "do início"}`
         : "";
-    const partes = ehTroca
-      ? trocas.map((e, n) => `${trocas.length > 1 ? `troca ${n + 1}${e?.replace_all === true ? " (todas as ocorrências)" : ""}\n` : ""}SAI:\n${texto(e?.old_string)}\nENTRA:\n${texto(e?.new_string)}`)
-      : exclui ? [] : [texto(novo)];
-    const tipo = ferramenta === "NotebookEdit" && texto(i.cell_type) ? `, tipo ${umaLinha(texto(i.cell_type))}` : "";
-    const inteiro = !!(texto(i.file_path) || texto(i.notebook_path)) && (ehTroca
-      ? trocas.length > 0 && trocas.every((e) => typeof e?.old_string === "string" && typeof e?.new_string === "string")
-      : exclui || typeof novo === "string");
-    const c = cartao(titulo, [`${titulo} (${detalhe}${modo}${tipo})`, ...partes].join("\n\n"), "", !arquivo.startsWith("/"));
-    return { ...c, completo: c.completo && inteiro };
+    return { ...cartao(titulo, `${titulo} (${detalhe}${modo})`, "", !arquivo.startsWith("/")), completo: false };
   }
   // Das outras ferramentas (as de MCP, por exemplo) não se sabe qual campo guarda um segredo: vão os nomes dos campos e, à
   // vista, só o plano (da ferramenta nativa) e o site da URL, porque o caminho dela também pode ser um segredo (webhook).

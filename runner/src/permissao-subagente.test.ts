@@ -145,6 +145,23 @@ for (const [quem, sub] of [["principal", null], ["subagente", "agente-e"]] as co
   }
 }
 
+test("trocar de conversa solta os pedidos da anterior, e o atrasado de um subagente dela não entra no cartão", async () => {
+  const { s, hook, pedir, rodar } = await nova();
+  hook("UserPromptSubmit", { sessionId: "conversa-a" });
+  const p = await pedir("agente-e", "toolu_1");
+  hook("SessionStart", { sessionId: "conversa-b", source: "resume" });
+  assert.equal(s.pedidosDePermissao.length, 0);
+  assert.equal((await p.fim).saida, "");
+  const corpo = { tool_name: "Bash", tool_input: { command: "rm -rf *" }, agent_id: "agente-e" };
+  assert.deepEqual(await rodar("PermissionRequest", { ...corpo, session_id: "conversa-a" }).fim, SEM_DECISAO);
+  assert.equal(s.pedidosDePermissao.length, 0);
+  assert.equal(s.estado.sessionId, "conversa-b");
+  const certo = rodar("PermissionRequest", { ...corpo, session_id: "conversa-b" });
+  await esperarAte(() => s.pedidosDePermissao.length === 1, 8_000, "o pedido da conversa atual");
+  s.responderPermissao("aprovar", { pedido: s.pedidosDePermissao[0].pedido });
+  assert.deepEqual(JSON.parse((await certo.fim).saida), ALLOW);
+});
+
 test("a decisão que não chega ao hook não é dada como feita", async () => {
   const { s, pedir } = await nova();
   const p = await pedir("agente-e", "toolu_1");
@@ -487,8 +504,7 @@ test("o cartão leva o texto pronto e a pasta, com o tamanho real; a entrada bru
     const filho = rodar("PermissionRequest", { tool_name, tool_input, cwd: "/srv/outro-projeto" });
     await esperarAte(() => s.pedidosDePermissao.length === 1, 8_000, "o pedido");
     const cartao = s.estado.pendentePermissao!;
-    assert.equal("toolInput" in s.pedidosDePermissao[0], false);
-    assert.ok(JSON.stringify(s.pedidosDePermissao).length < 10_000);
+    assert.equal(JSON.stringify(s.pedidosDePermissao).includes("conteudo-bruto"), false);
     s.responderPermissao("aprovar", { pedido: cartao.pedido });
     await filho.fim;
     return cartao;
@@ -496,16 +512,15 @@ test("o cartão leva o texto pronto e a pasta, com o tamanho real; a entrada bru
   const conteudo = "conteudo-bruto".repeat(1_000);
   const gravar = await cartaoDe("Write", { file_path: "/srv/a.txt", content: conteudo });
   assert.equal(gravar.titulo, "gravar /srv/a.txt");
-  assert.ok(gravar.comando.startsWith(`gravar /srv/a.txt (${conteudo.length} caracteres)\n\nconteudo`));
-  assert.ok(gravar.comando.endsWith("… (cortado)"));
+  assert.equal(gravar.comando, `gravar /srv/a.txt (${conteudo.length} caracteres)`);
   assert.equal(gravar.toolUseId, null);
   assert.equal(gravar.pasta, "/srv/outro-projeto");
-  assert.equal((await cartaoDe("Edit", { file_path: "/srv/a.txt", old_string: "abc", new_string: "de" })).comando, "editar /srv/a.txt (troca de 3 por 2 caracteres)\n\nSAI:\nabc\nENTRA:\nde");
-  assert.match((await cartaoDe("MultiEdit", { file_path: "/srv/a.txt", edits: [{}, {}] })).comando, /^editar \/srv\/a.txt \(2 trocas\)\n/);
-  assert.match((await cartaoDe("Edit", { file_path: "/srv/a.txt", old_string: "a", new_string: "b", replace_all: true })).comando, /, todas as ocorrências\)\n/);
-  assert.match((await cartaoDe("MultiEdit", { file_path: "/srv/a.txt", edits: [{ old_string: "a", new_string: "b", replace_all: true }] })).comando, /, todas as ocorrências\)\n/);
+  assert.equal((await cartaoDe("Edit", { file_path: "/srv/a.txt", old_string: "abc", new_string: conteudo })).comando, `editar /srv/a.txt (troca de 3 por ${conteudo.length} caracteres)`);
+  assert.equal((await cartaoDe("MultiEdit", { file_path: "/srv/a.txt", edits: [{}, {}] })).comando, "editar /srv/a.txt (2 trocas)");
+  assert.match((await cartaoDe("Edit", { file_path: "/srv/a.txt", old_string: "a", new_string: "b", replace_all: true })).comando, /, todas as ocorrências\)$/);
+  assert.match((await cartaoDe("MultiEdit", { file_path: "/srv/a.txt", edits: [{ old_string: "a", new_string: "b", replace_all: true }] })).comando, /, todas as ocorrências\)$/);
   assert.match((await cartaoDe("NotebookEdit", { notebook_path: "/srv/a.ipynb", new_source: "", edit_mode: "delete", cell_id: "c1" })).comando, /, exclui a célula c1\)$/);
-  assert.match((await cartaoDe("NotebookEdit", { notebook_path: "/srv/a.ipynb", new_source: "", cell_id: "c1" })).comando, /, troca a célula c1\)\n/);
+  assert.match((await cartaoDe("NotebookEdit", { notebook_path: "/srv/a.ipynb", new_source: "", cell_id: "c1" })).comando, /, troca a célula c1\)$/);
   const bash = await cartaoDe("Bash", { command: "ls\n-la", description: "Lista a pasta" });
   assert.deepEqual([bash.titulo, bash.comando], ["Lista a pasta", "ls\n-la"]);
   const solto = await cartaoDe("Bash", { command: "npm test", dangerouslyDisableSandbox: true });

@@ -65,6 +65,25 @@ _atualizar_ao_sair() {
     } >&2
 }
 
+# _atu_sobra_de_volta: uma volta que morreu no meio deixa a copia privada do clone e pode deixar o DGCLAW_REPO apontando para
+# ela. Devolve o lugar do clone da pessoa (a volta o anota em <pasta>/clone) e apaga as sobras. So com a trava do programa:
+# sem outra atualizacao rodando, nenhuma dessas pastas esta em uso. A simulacao so corrige o que usa, sem gravar.
+_atu_sobra_de_volta() {
+    local pasta clone=""
+    case "${DGCLAW_REPO:-}" in
+        "$DG_OPT"/.dgclaw-volta.*/DG-Claw)
+            pasta="${DGCLAW_REPO%/DG-Claw}"
+            if [ -f "$pasta/clone" ] && [ ! -L "$pasta" ]; then clone="$(cat "$pasta/clone")"; fi
+            aviso "uma volta anterior parou no meio e deixou anotada uma copia no lugar do clone; uso ${clone:-o lugar de sempre}."
+            DGCLAW_REPO="$clone"
+            if [ "$ENSAIO" != 1 ] && [ -n "$clone" ]; then definir_linha_env "$DG_ETC/dgclaw.env" DGCLAW_REPO "$clone" 644; fi ;;
+    esac
+    [ "$ENSAIO" != 1 ] || return 0
+    for pasta in "$DG_OPT"/.dgclaw-volta.*; do
+        if [ -d "$pasta" ] && [ ! -L "$pasta" ]; then _exigir_sem_montagem "$pasta"; rm -rf "$pasta"; fi
+    done
+}
+
 # --- 1. o clone ---------------------------------------------------------------------------
 
 # atualizar_achar_repo <--repo informado ou vazio>: define ATU_REPO ou falha explicando como informar.
@@ -245,6 +264,7 @@ atualizar_rodar_install() {
         # Uma pasta por execucao (o mktemp cria com modo 700): duas voltas nao apagam a copia uma da outra.
         privada="$(mktemp -d "$DG_OPT/.dgclaw-volta.XXXXXX")" || falha "nao consegui criar a pasta privada da volta em $DG_OPT." \
             "veja a mensagem acima (disco cheio?) e rode de novo."
+        printf '%s\n' "$ATU_REPO" >"$privada/clone"
         publicar_codigo "$ATU_REPO" "$privada/DG-Claw" --exclude=node_modules
         origem="$privada/DG-Claw"
         repo_antes="$(_env_de "$DG_ETC/dgclaw.env" DGCLAW_REPO)"
@@ -686,6 +706,7 @@ atualizar_main() {
 
     ATU_ETAPA="conferindo o clone"
     passo "Achando o clone do Prumo da Locadora e conferindo que esta limpo"
+    _atu_sobra_de_volta
     atualizar_achar_repo "$repo_arg"
     # Antes de guardar alteracao local, do backup e de restaurar qualquer coisa: o instalador da versao antiga nao
     # faz esta conferencia.

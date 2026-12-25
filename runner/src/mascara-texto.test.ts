@@ -53,6 +53,17 @@ test("nome dentro do valor do anterior e cabeçalho com o valor na linha de baix
   }
 });
 
+test("valor em várias linhas e nome enorme não escapam", () => {
+  for (const texto of [
+    `export PASSWORD="abc\\\n${F}"`, `export PASSWORD="abc\n${F}\n${F}"; ls`, `senha='abc\n${F}`, `token${"a".repeat(201)}=${F}`, `x${"a".repeat(300)}_token=${F}`,
+  ]) {
+    const r = mascararTexto(texto, []);
+    assert.equal(r.includes("Ficticio0"), false, r);
+    assert.equal(web.mascarar(texto), r);
+  }
+  assert.ok(mascararTexto(`export PASSWORD="abc\n${F}"; ls`, []).endsWith("; ls"));
+});
+
 test("jwt com cabeçalho longo (certificado dentro) some", () => {
   const parte = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const jwt = `${parte({ alg: "RS256", x5c: ["A".repeat(9_000)] })}.${parte({ sub: "teste" })}.Ficticio0`;
@@ -61,7 +72,7 @@ test("jwt com cabeçalho longo (certificado dentro) some", () => {
 });
 
 test("texto grande e repetitivo não prende o runner", () => {
-  for (const pedaco of ["token", "token=", 'token=\\\\"', "eyJ", "token ", "Cookie:", "Authorization", "senha='", "a://"]) {
+  for (const pedaco of ["token", "token=", 'token=\\\\"', "eyJ", "token ", "Cookie:", "Authorization", "senha='", "a://", "a", "a=", "\\"]) {
     const texto = pedaco.repeat(Math.ceil(200_000 / pedaco.length));
     const t0 = Date.now();
     mascararTexto(texto, []);

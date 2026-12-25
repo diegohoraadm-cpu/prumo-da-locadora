@@ -442,6 +442,14 @@ afirma "e a proxima atualizacao enxerga a versao nova" grep -qx "DESTINO=$COMMIT
 parecer_segura
 dgclaw atualizar --ok-do-dono >"$TMP/o6c.txt" 2>&1; igual "a atualizacao seguinte a uma volta termina" "0" "$?"
 igual "e instala a versao nova" "$COMMIT_V2" "$(git -C "$CLONE" rev-parse HEAD)"
+sobra="$DGCLAW_RAIZ/opt/dgclaw/.dgclaw-volta.morta"; mkdir -p "$sobra/DG-Claw"; echo "$CLONE" >"$sobra/clone"
+sed -i "s|^DGCLAW_REPO=.*|DGCLAW_REPO=$sobra/DG-Claw|" "$ETC/dgclaw.env"
+dgclaw atualizar --sem-baixar --simular >"$TMP/o6d.txt" 2>&1; igual "a simulacao depois de uma volta que morreu no meio termina" "0" "$?"
+afirma "usando o clone da pessoa" grep -qF "clone do Prumo da Locadora: $CLONE " "$TMP/o6d.txt"
+afirma "sem apagar nem gravar nada" bash -c "[ -d '$sobra' ] && grep -qx 'DGCLAW_REPO=$sobra/DG-Claw' '$ETC/dgclaw.env'"
+dgclaw atualizar --sem-baixar >"$TMP/o6e.txt" 2>&1; igual "a atualizacao tambem termina" "0" "$?"
+afirma "com o lugar do clone corrigido" grep -qx "DGCLAW_REPO=$CLONE" "$ETC/dgclaw.env"
+nega "e a sobra apagada" test -e "$sobra"
 nega "backup inexistente e recusado" dgclaw atualizar --voltar "$TMP/nao-existe"
 
 echo "a conferencia pega um instalador que apaga uma chave e a atualizacao volta sozinha"

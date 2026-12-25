@@ -16,11 +16,24 @@ const PASTA_MAX = 500;
 const PARTE_OCULTA = "(há um trecho escondido aqui, por parecer senha ou chave. Se você não sabe o que é, negue e peça ao agente para explicar ou refazer sem ele)\n";
 const GRANDE_DEMAIS = "(texto grande demais para mostrar aqui)";
 const TEXTO_MAX = 64_000;
+const DISFARCE = "(há caracteres invisíveis ou um espaço vazio grande neste pedido, trocados aqui por uma marca. Leia até o fim)\n";
 const SEM_PASTA = "(a pasta de trabalho não foi informada: este pedido pode mexer em outro lugar)\n";
 const FORA_DO_SANDBOX = "(executar fora do sandbox)\n";
 
 const texto = (v: unknown): string => (typeof v === "string" ? v : "");
 const umaLinha = (v: string): string => v.replace(/\s+/g, " ").trim();
+
+// Controle, direção do texto e largura zero: não aparecem na tela ou mostram o comando em outra ordem.
+// eslint-disable-next-line no-control-regex
+const INVISIVEIS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g;
+
+/** Mostra o que a tela não mostraria: caractere invisível, e vazio que empurra o resto para fora da área visível. */
+function semDisfarce(v: string): string {
+  return v
+    .replace(INVISIVEIS, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)
+    .replace(/\n(?:[^\S\n]*\n){4,}/g, (e) => `\n(${e.split("\n").length - 2} linhas em branco)\n`)
+    .replace(/[^\S\n]{40,}/g, (e) => `(${e.length} espaços)`);
+}
 
 export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unknown, segredos: string[]): TextoDoCartao {
   // Máscara antes do corte: cortar primeiro deixaria metade de um segredo à mostra.
@@ -34,14 +47,16 @@ export function textoDoCartao(ferramenta: string, toolInput: unknown, cwd: unkno
   const temPasta = texto(cwd).startsWith("/");
   const cartao = (titulo: string, bruto: string, alcance = "", dependeDaPasta = true): TextoDoCartao => {
     const semPasta = dependeDaPasta && !temPasta;
-    const visivel = oculta(bruto);
-    const escondeu = visivel !== bruto || pasta !== texto(cwd);
-    const comando = (semPasta ? SEM_PASTA : "") + alcance + (escondeu ? PARTE_OCULTA : "") + visivel;
+    const mascarado = oculta(bruto);
+    const visivel = semDisfarce(mascarado);
+    const disfarce = visivel !== mascarado;
+    const escondeu = mascarado !== bruto || pasta !== texto(cwd);
+    const comando = (semPasta ? SEM_PASTA : "") + alcance + (escondeu ? PARTE_OCULTA : "") + (disfarce ? DISFARCE : "") + visivel;
     return {
-      titulo: curto(umaLinha(oculta(titulo)), TITULO_MAX),
+      titulo: curto(umaLinha(semDisfarce(oculta(titulo))), TITULO_MAX),
       comando: comando.length > COMANDO_MAX ? `${comando.slice(0, COMANDO_MAX)}… (cortado)` : comando,
-      pasta: curto(pasta, PASTA_MAX),
-      completo: !escondeu && !semPasta && comando.length <= COMANDO_MAX && pasta.length <= PASTA_MAX,
+      pasta: curto(semDisfarce(pasta), PASTA_MAX),
+      completo: !escondeu && !disfarce && !semPasta && comando.length <= COMANDO_MAX && pasta.length <= PASTA_MAX,
     };
   };
   const i = (typeof toolInput === "object" && !Array.isArray(toolInput) ? toolInput : {}) as Record<string, unknown>;

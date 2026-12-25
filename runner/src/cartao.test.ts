@@ -75,3 +75,21 @@ test("comando enorme: não mostra pedaço nenhum, avisa e só o dono decide", ()
   assert.ok(c.comando.includes("grande demais"));
   assert.ok(c.comando.length < 1_000);
 });
+
+test("caractere invisível e vazio que esconde o resto viram marca, e só o dono decide", () => {
+  for (const [comando, marca] of [
+    [`ls${"\n".repeat(60)}rm -rf /srv/x`, "(59 linhas em branco)"],
+    [`ls${" \n".repeat(60)}rm -rf /srv/x`, "linhas em branco)"],
+    [`ls${" ".repeat(300)}; rm -rf /srv/x`, "(300 espaços)"],
+    ["echo \u202e; rm -rf /srv/x", "\\u202e"],
+    ["ls\u200b", "\\u200b"],
+    ["ls\rrm", "\\u000d"],
+  ]) {
+    const c = bash(comando);
+    assert.equal(c.completo, false, marca);
+    assert.match(c.comando, /^\(há caracteres invisíveis/);
+    assert.ok(c.comando.includes(marca), c.comando);
+  }
+  const comum = "cat <<FIM\n\tação\n   \n\n        recuo\n\nFIM\necho 👩‍🚀";
+  assert.deepEqual([bash(comum).comando, bash(comum).completo], [comum, true]);
+});

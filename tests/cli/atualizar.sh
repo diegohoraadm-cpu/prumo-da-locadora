@@ -394,6 +394,35 @@ dgclaw atualizar --voltar "$B1" --simular >"$TMP/o5.txt" 2>&1; rc=$?
 igual "--voltar --simular sai com 0" "0" "$rc"
 afirma "a linha nova continua (simular nao restaurou nada)" grep -qx 'LINHA_NOVA_DEPOIS_DO_BACKUP=1' "$ETC/web.env"
 igual "o clone continua na branch de antes" "main" "$(git -C "$CLONE" rev-parse --abbrev-ref HEAD)"
+# Com o programa sendo um link, a volta para antes de mudar qualquer coisa.
+app="$DGCLAW_RAIZ/opt/dgclaw/app"; mkdir -p "$app"; mv "$app" "$TMP/app-real"; ln -s "$TMP/app-real" "$app"
+dgclaw atualizar --voltar "$B1" >"$TMP/o5b.txt" 2>&1; nega "--voltar para se o programa e um link" test "$?" -eq 0
+afirma "e diz o que fazer" grep -q 'e um link' "$TMP/o5b.txt"
+dgclaw atualizar --sem-baixar --simular >"$TMP/o5c.txt" 2>&1; nega "a atualizacao normal tambem para" test "$?" -eq 0
+echo x >"$CLONE/meu-arquivo.txt"
+dgclaw atualizar --sem-baixar --forcar-local >"$TMP/o5d.txt" 2>&1; nega "com --forcar-local tambem para" test "$?" -eq 0
+afirma "o arquivo local continua no clone" test -f "$CLONE/meu-arquivo.txt"
+igual "e nada foi para o stash" "" "$(git -C "$CLONE" stash list)"
+rm "$CLONE/meu-arquivo.txt"
+afirma "nada foi restaurado" grep -qx 'LINHA_NOVA_DEPOIS_DO_BACKUP=1' "$ETC/web.env"
+rm "$app"; mv "$TMP/app-real" "$app"
+# Com outra instalacao em andamento, a volta para antes de mudar qualquer coisa.
+mkdir -p "$DGCLAW_RAIZ/run/dgclaw-travas"; exec 7>>"$DGCLAW_RAIZ/run/dgclaw-travas/programa.lock"; flock -n 7
+dgclaw atualizar --voltar "$B1" >"$TMP/o5e.txt" 2>&1 7>&-; nega "--voltar para se ha outra instalacao em andamento" test "$?" -eq 0
+echo y >"$CLONE/meu-arquivo.txt"
+dgclaw atualizar --voltar "$B1" --forcar-local >"$TMP/o5f.txt" 2>&1 7>&-; nega "nem com --forcar-local" test "$?" -eq 0
+afirma "o arquivo local continua no clone, e nao num stash" bash -c "[ -f '$CLONE/meu-arquivo.txt' ] && [ -z \"\$(git -C '$CLONE' stash list)\" ]"
+COPIAS="$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d | wc -l)"
+dgclaw atualizar --sem-baixar --forcar-local >"$TMP/o5g.txt" 2>&1 7>&-; nega "a atualizacao normal tambem para" test "$?" -eq 0
+afirma "pelo mesmo motivo" grep -q 'outra instalacao do Prumo da Locadora esta em andamento' "$TMP/o5g.txt"
+afirma "sem mexer no clone" bash -c "[ -f '$CLONE/meu-arquivo.txt' ] && [ -z \"\$(git -C '$CLONE' stash list)\" ]"
+igual "nem fazer backup" "$COPIAS" "$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d | wc -l)"
+rm -f "$CLONE/meu-arquivo.txt"
+dgclaw atualizar --sem-baixar --simular >"$TMP/o5h.txt" 2>&1 7>&-; igual "a simulacao nao espera ninguem" "0" "$?"
+exec 7>&-
+afirma "e diz o motivo" grep -q 'outra instalacao do Prumo da Locadora esta em andamento' "$TMP/o5e.txt"
+afirma "a configuracao continua a de agora" grep -qx 'LINHA_NOVA_DEPOIS_DO_BACKUP=1' "$ETC/web.env"
+igual "e o clone continua na branch de antes" "main" "$(git -C "$CLONE" rev-parse --abbrev-ref HEAD)"
 dgclaw atualizar --voltar "$B1" >"$TMP/o6.txt" 2>&1; rc=$?
 igual "--voltar sai com 0" "0" "$rc"
 [ "$rc" -eq 0 ] || sed 's/^/      | /' "$TMP/o6.txt" | tail -n 30
@@ -407,6 +436,20 @@ igual "arquivos do aluno intactos depois de voltar" "" "$(diff "$TMP/antes.txt" 
 igual "o --voltar fez um backup do estado de antes (3 backups)" "3" "$(find "$BACKUPS" -mindepth 1 -maxdepth 1 -type d | wc -l)"
 afirma "um dos backups tem o motivo antes-de-voltar" grep -rqx 'motivo=antes-de-voltar' "$BACKUPS"
 afirma "reconstruiu a imagem ao voltar" grep -q '^podman build ' "$STUB_LOG"
+igual "a branch da volta acompanha a do GitHub" "origin/main" "$(git -C "$CLONE" rev-parse --abbrev-ref '@{u}')"
+dgclaw atualizar --simular >"$TMP/o6b.txt" 2>&1
+afirma "e a proxima atualizacao enxerga a versao nova" grep -qx "DESTINO=$COMMIT_V2" "$TMP/o6b.txt"
+parecer_segura
+dgclaw atualizar --ok-do-dono >"$TMP/o6c.txt" 2>&1; igual "a atualizacao seguinte a uma volta termina" "0" "$?"
+igual "e instala a versao nova" "$COMMIT_V2" "$(git -C "$CLONE" rev-parse HEAD)"
+sobra="$DGCLAW_RAIZ/opt/dgclaw/.dgclaw-volta.morta"; mkdir -p "$sobra/DG-Claw"; echo "$CLONE" >"$sobra/clone"
+sed -i "s|^DGCLAW_REPO=.*|DGCLAW_REPO=$sobra/DG-Claw|" "$ETC/dgclaw.env"
+dgclaw atualizar --sem-baixar --simular >"$TMP/o6d.txt" 2>&1; igual "a simulacao depois de uma volta que morreu no meio termina" "0" "$?"
+afirma "usando o clone da pessoa" grep -qF "clone do Prumo da Locadora: $CLONE " "$TMP/o6d.txt"
+afirma "sem apagar nem gravar nada" bash -c "[ -d '$sobra' ] && grep -qx 'DGCLAW_REPO=$sobra/DG-Claw' '$ETC/dgclaw.env'"
+dgclaw atualizar --sem-baixar >"$TMP/o6e.txt" 2>&1; igual "a atualizacao tambem termina" "0" "$?"
+afirma "com o lugar do clone corrigido" grep -qx "DGCLAW_REPO=$CLONE" "$ETC/dgclaw.env"
+nega "e a sobra apagada" test -e "$sobra"
 nega "backup inexistente e recusado" dgclaw atualizar --voltar "$TMP/nao-existe"
 
 echo "a conferencia pega um instalador que apaga uma chave e a atualizacao volta sozinha"

@@ -5,6 +5,24 @@ Todas as mudanças importantes do Prumo da Locadora ficam neste arquivo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota o
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.1.2] - 2026-12-24 (Prumo da Locadora)
+
+Base do original: 34e6076 (1.2.5).
+
+- **O pedido de permissão mostra o que vai ser feito.** Quando quem pedia era um ajudante trabalhando em segundo plano, o cartão dizia que o assistente não informou o que queria fazer, e o colaborador não conseguia responder. Agora o cartão mostra o comando, um pedido de cada vez, e a resposta vale só para aquele pedido. Vale para assistentes com Claude; com o ChatGPT, a permissão continua sendo respondida pelo terminal.
+- **A atualização não para mais por engano.** Ela podia terminar como incompleta por causa de arquivos que eram iguais aos originais e só tinham outra data. Agora compara o conteúdo.
+- **Segurança:** os arquivos do programa ficam sempre no nome do administrador do servidor, mesmo que o projeto tenha sido baixado com uma conta comum.
+- **Senhas e chaves mais protegidas no pedido de permissão.** Uma senha enviada no cabeçalho de acesso de um site podia aparecer no cartão; agora ela sai escondida. E quando o pedido tem um trecho escondido, o cartão avisa, e só o dono decide. Pedido para mudar um arquivo mostra o arquivo e o tamanho da mudança, e também fica só com o dono.
+- **Uma atualização por vez.** Se outra atualização, volta ou instalação estiver em andamento no servidor, o comando para antes de mexer em qualquer coisa e diz o que fazer.
+- **Atualização que falha no meio não derruba o que estava funcionando.** O programa novo só entra no lugar do antigo depois de pronto. Se faltar internet ou espaço em disco, o antigo continua no lugar. E, depois de uma atualização desfeita, a próxima volta a funcionar sem ajuste à mão.
+- **Resumo da ronda de segurança:** quando o arquivo de uma rodada está danificado, o comando diz qual é, em vez de mostrar um erro técnico.
+
+### Como atualizar (1.1.2)
+
+Peça ao Admin, no chat: "atualiza o Prumo da Locadora". Assistentes, conversas, memória, cofre e configurações ficam como estão.
+
+A pasta do programa (`/opt/dgclaw/app`) passa a ser trocada inteira a cada atualização. Se você guardou algum arquivo seu dentro dela, tire de lá antes. Se não mexeu nela, não precisa fazer nada.
+
 ## [1.1.1] - 2026-12-23 (Prumo da Locadora)
 
 - **Os backups antigos deixam de se acumular sem ninguém ver.** Cada atualização guarda um backup completo, e nenhum sai sozinho. Agora o resumo da atualização diz quantos existem e quanto ocupam, e a lista de backups mostra quais já podem sair, depois de conferir que os que ficam estão inteiros. O Admin só apaga com o seu ok, pasta por pasta. Ficam sempre os que servem para voltar atrás: o mais recente, o mais recente com a memória dos assistentes, o da última atualização e os feitos antes de uma restauração.
@@ -71,6 +89,30 @@ Base do original: f4efccc (#129).
 - Habilidade nova, `meu-sistema-de-gestao`: você manda ao seu assistente o PDF "Sistema de Gestão" e ele guarda uma cópia organizada por documento, com código, revisão e data de vigência. Daí em diante ele responde as perguntas do dia a dia (desconto, prazo, cobrança, quem decide o quê) citando o documento e a revisão, e avisa quando a regra não está escrita ou ainda não foi aprovada, em vez de inventar. Quando você manda um PDF novo, ele diz o que mudou de revisão e troca a cópia. Ela fica no repositório e não é ligada sozinha a nenhum agente. Ainda não foi testada num assistente em uso.
 
 ## [Não lançado]
+
+**Correção no cartão de permissão: pedidos feitos por um ajudante em segundo plano.** Quando quem pedia a permissão era um ajudante que o agente tinha colocado para trabalhar em segundo plano, o cartão dizia "O agente não informou o que quer fazer", e um colaborador não conseguia aprovar nem negar, mesmo sendo dele o trabalho. As mensagens seguintes ficavam esperando na fila. Agora o cartão mostra o comando, e o colaborador decide os pedidos que nasceram das mensagens dele. Com dois ajudantes ao mesmo tempo, o cartão também podia sumir antes da resposta ou apontar para o comando do outro. Agora a decisão vai direto para o pedido que o cartão mostra, e não mais para o que estiver aberto no terminal: com vários pedidos, eles aparecem um de cada vez, e um clique repetido ou vindo de outra aba não vale para o pedido seguinte. Nos pedidos de outras ferramentas, como as de uma integração, o cartão mostra o nome e os campos, sem os valores, e só o dono decide. Se o painel não conseguir identificar um pedido, o dono pode negá-lo, e o agente segue e pode pedir de novo. Quem aprova pela API precisa enviar o `pedido_id` que vem na atividade do agente; o colaborador envia também o `tool_use_id`. Vale para agentes com Claude; com o ChatGPT o pedido de permissão continua sendo respondido pelo terminal.
+
+**Correção no sistema de atualização: arquivo igual ao da imagem não trava mais a troca do agente.** A atualização podia terminar incompleta, listando como alterados arquivos que eram idênticos aos originais e só tinham a data de modificação diferente. O inventário feito antes de trocar o container agora compara com a imagem que criou o agente o conteúdo, o dono, a permissão e os atributos de cada arquivo alterado, e deixa de fora as cópias de segurança que o próprio sistema faz da lista de pacotes. A instalação das rotinas também parou de regravar arquivos que não precisavam de mudança. Continuam aparecendo na lista, de propósito, as coisas que a troca não devolve, como o crontab do agente.
+
+### Como atualizar (atualização que terminava incompleta)
+
+O `dgclaw atualizar` padrão resolve. Um agente que ficou na caixa antiga por causa disto é trocado na próxima atualização.
+Se ainda aparecer uma lista, ela é de coisas que existem só na caixa, e vale ler antes de decidir.
+
+**Correção no instalador: o programa instalado passa a ser sempre do root.** Se você clonou o Prumo da Locadora com uma conta comum e instalou com `sudo`, os arquivos em `/opt/dgclaw/app` e as habilidades do Admin ficavam com o dono e a permissão dessa conta. Agora a instalação e a atualização deixam esses arquivos como `root:root`, sem escrita para grupo e outros. Os arquivos que podiam ser executados ou lidos continuam assim.
+
+**`dgclaw seguranca resumo <rodada>` explica quando o arquivo da rodada está danificado.** Em vez de um erro técnico, o comando diz qual rodada tem o problema e sugere `sudo dgclaw seguranca resumo --todos`.
+
+### Como atualizar (dono dos arquivos do programa)
+
+O `dgclaw atualizar` padrão já acerta as instalações existentes, e nada do que você configurou muda. Só há um caso a
+conferir: se você criou, dentro da pasta do repositório, um link simbólico que aponta para fora dela, ele deixa de ser
+copiado e o instalador avisa qual é. Se precisar do arquivo, ponha uma cópia dele no lugar do link.
+
+A pasta `/opt/dgclaw/app` passa a ser trocada inteira a cada atualização. Se você a transformou em um link para outro
+disco, ponha antes no lugar do link uma cópia da pasta para a qual ele aponta: com o link, o instalador e o
+`dgclaw atualizar` param sem mudar nada e avisam. Se houver nela um repositório git ou um
+disco montado, o instalador para antes de mudar qualquer coisa e mostra o que fazer.
 
 **Correção na fila de mensagens: o agente não fica mais parado sem receber o que você escreveu.** Quando o agente tinha vários ajudantes trabalhando em segundo plano, quando a confirmação de uma mensagem demorava, quando um texto começado no terminal era apagado, quando o próprio programa do agente congelava ou quando o texto trazia alguns emojis ou caracteres invisíveis (comuns em texto copiado de site ou de WhatsApp), o programa que digita para o agente parava de confiar na tela. As mensagens ficavam na fila, às vezes até alguém reiniciar, enquanto o painel dizia que estava tudo bem. Essas causas foram corrigidas. Se a digitação travar por outro motivo, agora o painel mostra há quanto tempo o agente está sem receber mensagens, a tela do momento fica gravada para diagnóstico, o agente reinicia sozinho em alguns minutos e as mensagens que esperavam são entregues na ordem. Se houver uma tarefa paralela aberta ou alguém tiver escrito no terminal, ele não reinicia sozinho: você recebe o aviso e decide pelo botão Reiniciar sessão. Você recebe um aviso quando ele trava e outro quando volta. Uma mensagem que pode já ter sido entregue não é reenviada sozinha: ela fica na conversa para você decidir. Vale para agentes com Claude e com ChatGPT, e para o Admin. Detalhes em `docs/SAUDE-E-MODO-SEGURO.md`. O painel também passou a neutralizar marcas de envelope escritas com caracteres invisíveis no meio, para uma mensagem não se passar por outra.
 

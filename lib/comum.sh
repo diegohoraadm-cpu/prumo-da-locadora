@@ -267,6 +267,179 @@ dono() {
     chown -h "$quem" "$@"
 }
 
+# _exigir_sem_montagem <pasta>: para se houver um disco ou pasta montada nela ou dentro dela (inclui bind
+# mount). Apagar ou mudar o dono em lote alcancaria o que esta montado.
+_exigir_sem_montagem() {
+    local real campo ponto
+    real="$(readlink -f "$(dirname "$1")" || true)/$(basename "$1")"
+    while read -r _ _ _ _ campo _; do
+        printf -v ponto '%b' "$campo" # o kernel escreve espaco como \040
+        if [[ "$ponto/" == "$real/"* ]]; then
+            falha "ha um disco ou pasta montada em $ponto, dentro do que o instalador precisa trocar. Parei antes de mexer em $1." \
+                "desmonte (umount) o caminho acima, ou monte-o em outro lugar, e rode de novo."
+        fi
+    done </proc/self/mountinfo
+}
+
+# conferir_pasta_do_programa [clone]: a pasta do programa e trocada inteira a cada instalacao. Para antes de
+# qualquer mudanca no servidor se houver nela algo que a troca levaria embora: um disco montado, um
+# repositorio git, ou o proprio clone que esta sendo instalado.
+conferir_pasta_do_programa() {
+    local clone="${1:-}" app git="" skill pasta
+    if [ -L "$DG_APP" ]; then
+        falha "${DG_APP#"$R"} e um link para $(readlink "$DG_APP"), e o Prumo da Locadora precisa de uma pasta de verdade ali, porque ela e trocada inteira a cada instalacao. Nada foi mudado." \
+            "ponha no lugar do link uma copia da pasta para a qual ele aponta e repita o mesmo comando."
+    fi
+    if [ -e "$DG_APP" ] && [ ! -d "$DG_APP" ]; then
+        falha "ha um arquivo em ${DG_APP#"$R"}, onde fica a pasta do programa. Nada foi mudado." "guarde esse arquivo em outro lugar e repita o mesmo comando."
+    fi
+    app="$(readlink -f "$DG_APP" || printf '%s' "$DG_APP")"
+    if [ -n "$clone" ] && [[ "$(readlink -f "$clone")/" == "$app/"* ]]; then
+        falha "o repositorio que voce esta instalando fica dentro de ${DG_APP#"$R"}, que e a pasta do programa instalado, e ela e trocada inteira a cada instalacao. Nada foi mudado." \
+            "copie o repositorio inteiro para uma pasta nova, fora dali. Depois tire do programa so o que e do repositorio: a pasta .git ou, se ele ficava numa subpasta, a subpasta. Ai repita o que voce estava fazendo com a copia: o mesmo comando do dgclaw com --repo <pasta nova>, ou o install.sh de la."
+    fi
+    # As areas de troca e as habilidades do Admin sao apagadas ou trocadas inteiras: um clone ali dentro sumiria com o
+    # historico junto. A copia das habilidades sai do app, e nao do clone, entao so aqui da para perceber.
+    for pasta in "$DG_OPT/.dgclaw-troca-app" "$DG_ADMIN/.claude/skills"/{,.dgclaw-troca-}{criar-agente,trocar-dominio}; do
+        if [ -n "$clone" ] && [[ "$(readlink -f "$clone")/" == "$(readlink -m "$pasta")/"* ]]; then
+            falha "o repositorio que voce esta instalando fica dentro de ${pasta#"$R"}, uma pasta de trabalho que o instalador apaga a cada instalacao. Nada foi mudado." \
+                "mova o repositorio inteiro para uma pasta fora de ${DG_OPT#"$R"} (por exemplo, com mv para dentro de /root) e repita o mesmo comando a partir de la, com --repo <pasta nova> se for o prumo atualizar."
+        fi
+    done
+    if [ -d "$DG_APP" ]; then git="$(find -P "$DG_APP" -xdev -name .git -print -quit)"; fi
+    if [ -n "$git" ]; then
+        falha "ha um repositorio git em ${git#"$R"}, e a pasta do programa e trocada inteira a cada instalacao. Nada foi mudado." \
+            "guarde fora dali a pasta em que ele esta (por exemplo, com mv para dentro de /root) e rode de novo."
+    fi
+    _exigir_sem_montagem "$DG_APP"
+    _exigir_sem_montagem "$DG_OPT/.dgclaw-troca-app"
+    # As habilidades do Admin tambem sao trocadas inteiras, bem depois do programa: melhor parar agora.
+    for skill in criar-agente trocar-dominio; do
+        if [ -n "$clone" ] && [ -d "$clone/skills/$skill" ]; then _exigir_sem_montagem "$DG_ADMIN/.claude/skills/$skill"; fi
+    done
+}
+
+# trava_programa_pegar / trava_programa_soltar: uma instalacao por vez, da primeira mudanca ate o fim.
+# Duas juntas apagariam a pasta em que a outra esta compilando. O arquivo fica em /run, fora do
+# backup: restaurar a configuracao trocaria o arquivo no meio e soltaria a trava.
+trava_programa_pegar() {
+    [ "$ENSAIO" != 1 ] || return 0
+    [ -z "${TRAVA_PROGRAMA_FD:-}" ] || return 0 # ja e deste processo
+    local herdada="${DGCLAW_TRAVA_PROGRAMA_FD:-}"
+    unset DGCLAW_TRAVA_PROGRAMA_FD
+    trava_arquivo_preparar "$R/run/dgclaw-travas/programa.lock"
+    # Quem chamou este instalador (o --voltar) ja esta com a trava e passou o descritor dela: usa a mesma, para nao haver
+    # um instante solta no meio. So vale se for mesmo este arquivo; senao, segue e pega a sua.
+    if [[ "$herdada" =~ ^[0-9]{1,4}$ ]] && [ "/proc/self/fd/$herdada" -ef "$R/run/dgclaw-travas/programa.lock" ] && flock -n "$herdada"; then
+        TRAVA_PROGRAMA_FD="$herdada"
+        return 0
+    fi
+    exec {TRAVA_PROGRAMA_FD}>>"$R/run/dgclaw-travas/programa.lock"
+    flock -w 5 "$TRAVA_PROGRAMA_FD" || falha "outra instalacao do Prumo da Locadora esta em andamento neste servidor." "espere ela terminar (para ver: ps aux | grep install.sh) e rode de novo."
+}
+trava_programa_soltar() {
+    [ -n "${TRAVA_PROGRAMA_FD:-}" ] || return 0
+    exec {TRAVA_PROGRAMA_FD}>&-
+    TRAVA_PROGRAMA_FD=""
+}
+# sem_trava_do_programa <programa> [argumentos]: roda o programa sem herdar a trava. O que ele deixar rodando (o conmon de
+# um container, a faxina do git) a seguraria depois do fim da atualizacao.
+sem_trava_do_programa() {
+    (
+        if [ -n "${TRAVA_PROGRAMA_FD:-}" ]; then exec {TRAVA_PROGRAMA_FD}>&-; fi
+        exec "$@"
+    )
+}
+
+# _trocar_pastas <a> <b>: troca as duas de lugar de uma vez so (RENAME_EXCHANGE do kernel). Nao ha instante
+# em que uma delas falte, nem se o servidor desligar no meio.
+_trocar_pastas() {
+    python3 -I -c '
+import ctypes, os, sys
+libc = ctypes.CDLL(None, use_errno=True)
+if libc.renameat2(-100, os.fsencode(sys.argv[1]), -100, os.fsencode(sys.argv[2]), 2) != 0:
+    sys.exit("troca de %s com %s: %s" % (sys.argv[1], sys.argv[2], os.strerror(ctypes.get_errno())))
+' "$1" "$2"
+}
+
+# publicar_codigo <origem> <destino> [opcoes extras do rsync...]
+# Copia programa do clone para onde o root executa. O clone pode ser de uma conta comum e a instalacao
+# anterior pode ter ficado com o dono dela, entao nada dos dois e herdado: a copia e montada numa pasta
+# nova e vazia do root, root:root, sem escrita para grupo e outros e sem setuid/setgid, e so depois troca
+# de lugar com a antiga, que e apagada inteira. Se o destino for um link, sai o link, e o alvo fica como esta. Link que aponta para fora da origem fica
+# de fora (--safe-links).
+# PUBLICAR_PREPARAR=<funcao>: roda com a pasta nova antes da troca (dependencias e compilacao). Se ela falha, o que estava
+# instalado fica como esta.
+publicar_codigo() {
+    local origem="$1" destino="$2" nova; shift 2
+    local args=(-a '--chmod=go-w,ug-s' --chown=root:root --safe-links)
+    # Raiz de teste sem root: nao da para trocar o dono.
+    if [ -n "$R" ] && [ "$(id -u)" -ne 0 ]; then args=(-a '--chmod=go-w,ug-s' --safe-links); fi
+    if [ "$ENSAIO" = 1 ]; then
+        printf '   [ensaio] montaria %s de novo a partir de %s (rsync %s)\n' "$destino" "$origem" "${args[*]} $*"
+        if [ -n "${PUBLICAR_PREPARAR:-}" ]; then "$PUBLICAR_PREPARAR" "$destino"; fi
+        return 0
+    fi
+    local troca_dir
+    # Area so do instalador, ao lado do destino (mesmo disco). Nada fora dela e apagado pela limpeza.
+    troca_dir="$(dirname "$destino")/.dgclaw-troca-$(basename "$destino")"
+    nova="$troca_dir/nova"
+    # Ultima barreira antes do rm: a origem nunca pode estar dentro do que vai ser apagado ou trocado.
+    local origem_real
+    origem_real="$(readlink -f "$origem")" || falha "nao achei a pasta $origem para copiar." "confira se ela existe e rode de novo."
+    if [[ "$origem_real/" == "$(readlink -m "$troca_dir")/"* ]] || [[ "$origem_real/" == "$(readlink -m "$destino")/"* ]]; then
+        falha "$origem fica dentro de uma pasta que a copia apaga ($destino ou $troca_dir). Nada foi trocado." "mova a pasta de origem para outro lugar e rode de novo."
+    fi
+    _exigir_sem_montagem "$destino"
+    _exigir_sem_montagem "$troca_dir"
+    executar rm -rf "$troca_dir"
+    executar install -d -m 700 "$troca_dir" "$nova"
+    local saida rc=0 linha nome fora=""
+    # name1 e o nivel em que o rsync conta os links que ignorou; -8 mantem os acentos dos nomes.
+    saida="$(LC_ALL=C rsync "${args[@]}" -8 --info=name1,symsafe1 "$@" "$origem/" "$nova/" 2>&1)" || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        printf '%s\n' "$saida" >&2
+        rm -rf "$troca_dir"
+        falha "a copia de $origem para $destino (rsync) terminou com codigo $rc. O que estava instalado nao foi trocado." "leia as linhas acima, que mostram a causa; depois rode de novo (rodar de novo e seguro)."
+    fi
+    if [ -n "${PUBLICAR_PREPARAR:-}" ]; then
+        # No subshell o `falha` de dentro so encerra o subshell; a causa ja saiu na tela.
+        ( "$PUBLICAR_PREPARAR" "$nova" ) || { rm -rf "$troca_dir"; falha "nao consegui preparar a copia nova de $destino. O que estava instalado nao foi trocado." "leia as linhas acima, que mostram a causa (sem internet ou disco cheio, por exemplo); depois rode de novo (rodar de novo e seguro)."; }
+        proteger_codigo "$nova" # o npm grava ali
+    fi
+    if [ -e "$destino" ] || [ -L "$destino" ]; then
+        _trocar_pastas "$nova" "$destino" || falha "nao consegui por a copia nova em $destino; o que estava instalado continua la." "leia a linha acima, que mostra a causa; depois rode de novo."
+    else
+        executar mv -T "$nova" "$destino"
+    fi
+    # Se houve troca, aqui dentro esta a pasta anterior.
+    executar rm -rf "$troca_dir"
+    while IFS= read -r linha; do
+        case "$linha" in 'ignoring unsafe symlink "'*) ;; *) continue ;; esac
+        nome="${linha#ignoring unsafe symlink \"}"; nome="${nome%%\" -> \"*}"
+        fora+="${fora:+, }$nome"
+    done <<<"$saida"
+    if [ -n "$fora" ]; then
+        aviso "estes links simbolicos de $origem apontam para fora da pasta e nao foram copiados: $fora. Se voce precisa do arquivo, ponha uma copia dele no lugar do link e rode de novo."
+    fi
+}
+
+# proteger_codigo <pasta>
+# Deixa a arvore inteira root:root, sem escrita para grupo e outros e sem setuid/setgid. Serve para o que o
+# npm grava depois da copia. Nao segue link para fora.
+proteger_codigo() {
+    local pasta="$1"
+    if [ "$ENSAIO" != 1 ]; then _exigir_sem_montagem "$pasta"; fi
+    # Primeiro as pastas: com elas so do root, ninguem troca uma entrada no meio dos passos seguintes.
+    if [ -z "$R" ] || [ "$(id -u)" -eq 0 ]; then executar find -P "$pasta" -type d -execdir chown -h root:root {} +; fi
+    executar find -P "$pasta" -type d -execdir chmod go-w,ug-s {} +
+    # Arquivo com hard link vira copia propria: mudar o dono aqui mudaria tambem o outro nome dele, la fora.
+    # shellcheck disable=SC2016 # os $ sao do sh -c
+    executar find -P "$pasta" -type f -links +1 -exec sh -c 'for f; do t=$(mktemp -- "$f.XXXXXXXX") && cp -p -- "$f" "$t" && mv -f -- "$t" "$f" || exit 1; done' _ {} +
+    if [ -z "$R" ] || [ "$(id -u)" -eq 0 ]; then executar chown -hR -P root:root "$pasta"; fi
+    executar chmod -R go-w,ug-s "$pasta"
+}
+
 # com_trava <comando...>
 # Serializa quem mexe no agentes.json e no registro.tsv: dois `agente criar` ao
 # mesmo tempo nao podem pegar a mesma faixa de uid nem a mesma porta.
@@ -423,7 +596,7 @@ definir_linha_env() {
 # o bloqueio "dubious ownership" (o clone pode ser de outro usuario, e quem roda aqui e o root).
 git_do_clone() {
     local repo="$1"; shift
-    GIT_TERMINAL_PROMPT=0 git -c safe.directory="$repo" -C "$repo" "$@"
+    GIT_TERMINAL_PROMPT=0 sem_trava_do_programa git -c safe.directory="$repo" -C "$repo" "$@"
 }
 
 # modelo_admin_sha_de_fabrica <sha256> <CLAUDE.md|AGENTS.md> <clone>

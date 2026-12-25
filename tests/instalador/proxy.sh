@@ -22,6 +22,19 @@ proxy_basico_sem_senha() {
         --proxy-existente --porta-painel 8400 --faixa-rede 10.91.0.0/16 "$@"
 }
 
+# Nada na raiz alem do arquivo da trava do programa, que fica em /run e some quando a maquina reinicia.
+so_a_trava() { [ -z "$(find "$RAIZ" -mindepth 1 ! -path "$RAIZ/run" ! -path "$RAIZ/run/dgclaw-travas" ! -path "$RAIZ/run/dgclaw-travas/programa.lock" -print)" ]; }
+
+caso_instalar_com_outra_instalacao_em_andamento_para_antes_de_tudo() {
+    novo_cenario
+    mkdir -p "$RAIZ/run/dgclaw-travas"
+    exec 7>>"$RAIZ/run/dgclaw-travas/programa.lock"; flock -n 7
+    nega "a instalacao para" instalar "$PAINEL_PW" --usuario maria --provedor claude
+    exec 7>&-
+    afirma "diz o motivo" tem "$SAIDA" "outra instalacao do Prumo da Locadora esta em andamento"
+    afirma "nada foi criado" so_a_trava
+}
+
 caso_proxy_instala_sem_caddy_sem_ufw_e_com_a_porta_do_painel() {
     novo_cenario
     EXTRA_ENV=("DGCLAW_TESTAR_PORTAS=1" "DGCLAW_STUB_SS=$SS_NGINX")
@@ -396,7 +409,7 @@ caso_faixa_rede_ocupada_por_rede_podman_de_outro_sistema_recusa() {
     nega "mesma faixa" instalacao_basica --faixa-rede 10.91.0.0/16
     afirma "diz o nome da rede" tem "$SAIDA" "a rede 'jaula' do podman usa 10.91.0.0/16"
     afirma "sugere outra faixa" tem "$SAIDA" "--faixa-rede 10.92.0.0/16"
-    afirma "nada foi criado" vazio "$RAIZ"
+    afirma "nada foi criado" so_a_trava
     limpar_cenario
 
     novo_cenario
@@ -450,7 +463,7 @@ caso_faixa_rede_ocupada_por_rota_de_outra_interface_recusa() {
     nega "rota do docker dentro da faixa" instalacao_basica --faixa-rede 10.91.0.0/16
     afirma "diz a rota e a interface" tem "$SAIDA" "a rota 10.91.0.0/20 (interface docker0)"
     afirma "sugere outra faixa" tem "$SAIDA" "--faixa-rede 10.92.0.0/16"
-    afirma "nada foi criado" vazio "$RAIZ"
+    afirma "nada foi criado" so_a_trava
     limpar_cenario
 
     novo_cenario
@@ -520,7 +533,7 @@ caso_faixa_rede_com_rede_de_agente_fora_da_faixa_nao_troca_em_silencio() {
     nega "rede dgclaw-ana na 10.89 e faixa pedida 10.91" instalacao_basica --faixa-rede 10.91.0.0/16
     afirma "diz qual rede esta fora" tem "$SAIDA" "dgclaw-ana (10.89.1.0/24)"
     afirma "diz que exige recriar" tem "$SAIDA" "exige recriar"
-    afirma "nada foi criado" vazio "$RAIZ"
+    afirma "nada foi criado" so_a_trava
     limpar_cenario
 }
 
@@ -635,7 +648,7 @@ caso_rede_dgclaw_net_de_outro_sistema_conta_como_conflito() {
     nega "faixa padrao 10.89 pisa na rede dgclaw-net-akaki (sem label, sem agente)" instalacao_basica
     afirma "cita a rede" tem "$SAIDA" "a rede 'dgclaw-net-akaki' do podman usa 10.89.9.0/24"
     afirma "sugere 10.91.0.0/16" tem "$SAIDA" "--faixa-rede 10.91.0.0/16"
-    afirma "nada foi criado" vazio "$RAIZ"
+    afirma "nada foi criado" so_a_trava
     limpar_cenario
 
     novo_cenario

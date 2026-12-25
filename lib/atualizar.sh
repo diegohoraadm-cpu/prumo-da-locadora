@@ -23,6 +23,7 @@
 # ao `prumo backup` e ao `prumo restaurar`.
 
 ATU_REPO=""
+ATU_RX_CAMINHO='^/[A-Za-z0-9._/+-]+$' # caminho que pode ir para o dgclaw.env
 ATU_ETAPA=""
 ATU_BACKUP=""
 ATU_PROBLEMAS=0
@@ -63,6 +64,27 @@ _atualizar_ao_sair() {
             printf 'Nada foi mudado ainda: o backup nem chegou a ser feito.\n'
         fi
     } >&2
+}
+
+# _atu_sobra_de_volta: uma volta que morreu no meio deixa a copia privada do clone e pode deixar o DGCLAW_REPO apontando para
+# ela. Devolve o que estava anotado antes (a volta o guarda em <pasta>/clone) e apaga as sobras. So com a trava do programa:
+# sem outra atualizacao rodando, nenhuma dessas pastas esta em uso. A simulacao so corrige o que usa, sem gravar.
+_atu_sobra_de_volta() {
+    local pasta clone=""
+    case "${DGCLAW_REPO:-}" in
+        "$DG_OPT"/.dgclaw-volta.*/DG-Claw)
+            pasta="${DGCLAW_REPO%/DG-Claw}"
+            if [ -f "$pasta/clone" ] && [ ! -L "$pasta" ]; then clone="$(head -n 1 "$pasta/clone")"; fi
+            # O dgclaw.env e lido com `source`: so entra nele caminho simples, como no install.sh.
+            [[ "$clone" =~ $ATU_RX_CAMINHO ]] || clone=""
+            aviso "uma volta anterior parou no meio e deixou anotada uma copia no lugar do clone; uso ${clone:-o lugar de sempre}."
+            DGCLAW_REPO="$clone"
+            if [ "$ENSAIO" != 1 ]; then definir_linha_env "$DG_ETC/dgclaw.env" DGCLAW_REPO "$clone" 644; fi ;;
+    esac
+    [ "$ENSAIO" != 1 ] || return 0
+    for pasta in "$DG_OPT"/.dgclaw-volta.*; do
+        if [ -d "$pasta" ] && [ ! -L "$pasta" ]; then _exigir_sem_montagem "$pasta"; rm -rf "$pasta"; fi
+    done
 }
 
 # --- 1. o clone ---------------------------------------------------------------------------
@@ -127,8 +149,15 @@ $(printf '%s\n' "$sujo" | head -n 15 | sed 's/^/     /')" \
 
 # --- 6. conferencia -----------------------------------------------------------------------
 
-# Chaves do dgclaw.env que a atualizacao troca de proposito (o instalador novo regrava o commit e a base oficial das personalizacoes).
-_chave_que_muda() { case "$1" in DGCLAW_VERSAO|DGCLAW_COMMIT|DGCLAW_BASE_OFICIAL|DGCLAW_PERSONALIZACOES_LOCAIS) return 0 ;; esac; return 1; }
+# Chaves do dgclaw.env que a atualizacao troca de proposito (o instalador novo regrava o commit, o lugar do clone, que muda com --repo, e a base oficial das personalizacoes).
+# _chave_que_muda <chave> <arquivo, a partir da raiz>
+_chave_que_muda() {
+    case "$1" in
+        DGCLAW_VERSAO|DGCLAW_COMMIT|DGCLAW_BASE_OFICIAL|DGCLAW_PERSONALIZACOES_LOCAIS) return 0 ;;
+        DGCLAW_REPO) [ "$2" = etc/dgclaw/dgclaw.env ] && [ "$(_env_de "$DG_ETC/dgclaw.env" DGCLAW_REPO)" = "$ATU_REPO" ]; return ;; # so no dgclaw.env e para o clone usado agora
+    esac
+    return 1
+}
 
 # _linhas_sobreviveram <arquivo antigo> <arquivo atual> <rotulo>: toda linha do antigo (menos as
 # chaves que mudam de proposito) tem que estar no atual, igual.
@@ -137,7 +166,7 @@ _linhas_sobreviveram() {
     while IFS= read -r linha || [ -n "$linha" ]; do
         [ -n "$linha" ] || continue
         chave="${linha%%=*}"
-        if _chave_que_muda "$chave"; then continue; fi
+        if _chave_que_muda "$chave" "$rotulo"; then continue; fi
         if ! grep -qFx -- "$linha" "$atual"; then
             _atu_problema "$rotulo: a linha com a chave '${chave}' sumiu ou mudou de valor (o valor nao e mostrado aqui; a versao de antes esta no backup)"
         fi
@@ -216,7 +245,7 @@ atualizar_conferir() {
 
 # atualizar_rodar_install: o install.sh do clone, sem nada interativo e reaproveitando o que ja esta configurado.
 atualizar_rodar_install() {
-    local usuario dominio prov rc=0 args=()
+    local usuario dominio prov rc=0 args=() origem="$ATU_REPO" privada="" repo_antes=""
     assinatura_exigir_head
     assinatura_persistir_antes
     usuario="${DGCLAW_USUARIO:-$(_env_de "$DG_ETC/web.env" DGCLAW_PANEL_USER)}"
@@ -232,16 +261,49 @@ atualizar_rodar_install() {
     args+=(--sem-imagem)
     if [ "$ENSAIO" = 1 ]; then args+=(--ensaio); fi
     info "rodando: bash $ATU_REPO/install.sh ${args[*]}  (sem pergunta nenhuma; a senha atual do painel continua valendo)"
+    # Na volta para uma versao antiga, o instalador roda de uma copia do clone que ja e so do root, numa pasta
+    # privada: o que ele copia com o dono e o modo da origem nasce certo, sem conserto depois.
+    if [ "$ENSAIO" != 1 ] && _atu_instalador_antigo; then
+        # Uma pasta por execucao (o mktemp cria com modo 700): duas voltas nao apagam a copia uma da outra.
+        privada="$(mktemp -d "$DG_OPT/.dgclaw-volta.XXXXXX")" || falha "nao consegui criar a pasta privada da volta em $DG_OPT." \
+            "veja a mensagem acima (disco cheio?) e rode de novo."
+        repo_antes="$(_env_de "$DG_ETC/dgclaw.env" DGCLAW_REPO)"
+        # Caminho que o instalador nao registraria (espaco, por exemplo): fica o que estava anotado antes.
+        if [[ "$ATU_REPO" =~ $ATU_RX_CAMINHO ]]; then repo_antes="$ATU_REPO"; fi
+        printf '%s\n' "$repo_antes" >"$privada/clone" # se a volta morrer no meio (_atu_sobra_de_volta)
+        publicar_codigo "$ATU_REPO" "$privada/DG-Claw" --exclude=node_modules
+        origem="$privada/DG-Claw"
+    fi
     # O link de primeiro acesso, se o instalador gerar um, e credencial: nao vai para o log.
     set +e
-    bash "$ATU_REPO/install.sh" "${args[@]}" </dev/null 2>&1 | sed 's|primeiro-acesso#[A-Za-z0-9_-]*|primeiro-acesso#(oculto; gere outro com: sudo prumo primeiro-acesso)|'
+    # Na volta, a trava do programa ja e deste processo. O instalador atual a recebe e a fecha no fim; o antigo nao a
+    # conhece e nao a herda, para nada que ele deixe rodando a segurar.
+    (
+        if [ -n "${TRAVA_PROGRAMA_FD:-}" ]; then
+            if [ -n "$privada" ]; then exec {TRAVA_PROGRAMA_FD}>&-; else export DGCLAW_TRAVA_PROGRAMA_FD="$TRAVA_PROGRAMA_FD"; fi
+        fi
+        exec bash "$origem/install.sh" "${args[@]}"
+    ) </dev/null 2>&1 | sed 's|primeiro-acesso#[A-Za-z0-9_-]*|primeiro-acesso#(oculto; gere outro com: sudo prumo primeiro-acesso)|'
     rc="${PIPESTATUS[0]}"
     set -e
+    if [ -n "$privada" ]; then
+        # O instalador atual ja faz isto depois do npm; o de uma versao antiga, nao. Vem antes de tudo e tambem na falha: o
+        # que ele chegou a copiar ou o npm gravou fica so do root, em qualquer modo de volta.
+        if [ -d "$DG_APP" ]; then
+            ( proteger_codigo "$DG_APP" ) || { [ "$rc" -ne 0 ] || rc=1; aviso "nao consegui acertar o dono dos arquivos de ${DG_APP#"$R"}; a proxima instalacao faz isso de novo."; }
+        fi
+        # O instalador anotou a copia como o clone; o clone de verdade continua sendo o da pessoa.
+        definir_linha_env "$DG_ETC/dgclaw.env" DGCLAW_REPO "$repo_antes" 644
+        rm -rf "$privada"
+    fi
     [ "$rc" -eq 0 ] || falha "o instalador ($ATU_REPO/install.sh) terminou com codigo $rc." \
         "leia as linhas acima, que mostram a causa. Seus dados estao no backup; rodar de novo e seguro: sudo prumo atualizar --sem-baixar"
     # Instalou: so agora a chave e o commit conferidos passam a valer como estado desta maquina (fora do clone).
     assinatura_gravar_estado
 }
+
+# _atu_instalador_antigo: o install.sh do clone e de uma versao que copia o dono e o modo do clone?
+_atu_instalador_antigo() { ! grep -q '^publicar_codigo()' "$ATU_REPO/lib/comum.sh"; }
 
 # atualizar_aplicar: instalar + imagem + agentes. Compartilhado pela atualizacao e pelo --voltar.
 # Chama de novo o proprio dgclaw (o ja instalado, com o codigo novo) para imagem e agentes.
@@ -250,24 +312,35 @@ atualizar_aplicar() {
     if [ "$ENSAIO" = 1 ]; then extra=(--ensaio); fi
     ATU_ETAPA="rodando o instalador"
     passo "Rodando o instalador do clone (configuracao e codigo)"
+    # O instalador atual pega a trava do programa sozinho; o de uma versao antiga nao a conhece, entao ela e pega aqui.
+    # Ela ja veio de antes da primeira mudanca. Se o comando parar no meio, ela cai com o processo.
+    if _atu_instalador_antigo; then trava_programa_pegar
+    # Ha versoes que tem a trava e nao sabem recebe-la: solta aqui, para o instalador delas pegar a sua, e pega de volta depois.
+    elif ! grep -q 'DGCLAW_TRAVA_PROGRAMA_FD' "$ATU_REPO/lib/comum.sh"; then trava_programa_soltar; fi
     if [ "$ATU_VOLTAR_SOZINHO" = 1 ]; then
         # Num subshell o `falha` do instalador so encerra o subshell: quem decide o que fazer e o chamador.
-        ( atualizar_rodar_install ) || { ATU_INSTALL_FALHOU=1; return 0; }
+        ( atualizar_rodar_install ) || {
+            ATU_INSTALL_FALHOU=1
+            trava_programa_pegar
+            return 0
+        }
     else
         atualizar_rodar_install
     fi
+    # Continua com ela ate o fim: a imagem, os agentes e a conferencia tambem sao desta atualizacao.
+    trava_programa_pegar
     carregar_env_dgclaw
 
     ATU_ETAPA="reconstruindo a imagem dos agentes"
     passo "Reconstruindo a imagem dos agentes (pode levar de 10 a 20 minutos)"
-    "$DGCLAW_BIN_REAL" "${extra[@]}" imagem construir --agora
+    sem_trava_do_programa "$DGCLAW_BIN_REAL" "${extra[@]}" imagem construir --agora
 
     ATU_ETAPA="recriando os containers dos agentes"
     passo "Recriando o container de cada agente (casa, cofre e rotinas ficam)"
     while IFS= read -r slug; do
         [ -n "$slug" ] || continue
         printf '\n   agente %s\n' "$slug"
-        if ! "$DGCLAW_BIN_REAL" "${extra[@]}" agente recriar "$slug"; then falhou+=" $slug"; ATU_AGENTES_FALHOS+=" $slug"; fi
+        if ! sem_trava_do_programa "$DGCLAW_BIN_REAL" "${extra[@]}" agente recriar "$slug"; then falhou+=" $slug"; ATU_AGENTES_FALHOS+=" $slug"; fi
     done < <(agentes_ler | jq -r '.agentes[] | select(.tipo == "agente") | .slug')
     if [ -n "$falhou" ]; then
         ATU_PROBLEMAS=$((ATU_PROBLEMAS + 1))
@@ -293,7 +366,7 @@ atualizar_checar_vida() {
     local slug runner estado saude
     if [ "$ENSAIO" = 1 ]; then info "[ensaio] rodaria o prumo status e testaria a saude de cada agente"; return 0; fi
     set +e
-    "$DGCLAW_BIN_REAL" status
+    sem_trava_do_programa "$DGCLAW_BIN_REAL" status
     local rc=$?
     set -e
     if [ "$rc" -ne 0 ]; then _atu_problema "o prumo status acusou servico essencial fora do ar (veja as linhas FALHOU acima)"; fi
@@ -626,6 +699,9 @@ atualizar_main() {
     fi
 
     trap _atualizar_ao_sair EXIT
+    # Uma atualizacao, volta ou instalacao por vez, do clone ate a conferencia final: com outra em andamento, para antes de
+    # tocar em qualquer coisa (e na marca da outra). A simulacao nao pega. Cai com o processo.
+    trava_programa_pegar
     # A Sentinela fica parada enquanto este pid existir: no meio da troca os containers parecem quebrados.
     if [ "$ENSAIO" != 1 ]; then printf '%s\n' "$$" >"$DG_LIB/atualizando" 2>/dev/null || true; fi
     if [ "$ATU_MODO" = parecer ]; then printf 'PARECER: leio o que a versao nova muda e registro o seu veredito; nada sera instalado.\n'
@@ -633,7 +709,11 @@ atualizar_main() {
 
     ATU_ETAPA="conferindo o clone"
     passo "Achando o clone do Prumo da Locadora e conferindo que esta limpo"
+    _atu_sobra_de_volta
     atualizar_achar_repo "$repo_arg"
+    # Antes de guardar alteracao local, do backup e de restaurar qualquer coisa: o instalador da versao antiga nao
+    # faz esta conferencia.
+    conferir_pasta_do_programa "$ATU_REPO"
     atualizar_checar_clone
 
     if [ -n "$voltar" ]; then atualizar_voltar "$voltar" "$sem_homes" "$mesmo_assim"; return 0; fi
@@ -807,7 +887,7 @@ atualizar_baixar() {
         "volte para a branch principal: cd $ATU_REPO && git switch main (ou rode com --sem-baixar se atualizou os arquivos a mao). O backup ja foi feito."
     _git rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1 \
         || falha "a branch '$ramo' do clone nao acompanha nenhuma branch remota." \
-                 "diga qual: cd $ATU_REPO && git branch --set-upstream-to=origin/$ramo $ramo (ou use --sem-baixar). O backup ja foi feito; nada mais foi mudado."
+                 "volte para a branch principal: cd $ATU_REPO && git switch main (ou use --sem-baixar). O backup ja foi feito; nada mais foi mudado."
     antes="$(_git rev-parse HEAD)"
     _git fetch >/dev/null 2>&1 \
         || falha "o 'git fetch' falhou em $ATU_REPO (sem internet, ou o GitHub nao respondeu)." \
@@ -853,7 +933,7 @@ atualizar_segundo_plano() {
 
 # atualizar_voltar <backup> <sem-homes> <mesmo-assim>
 atualizar_voltar() {
-    local b="$1" sem_homes="$2" mesmo_assim="$3" commit_alvo ramo_novo extras="" backup_agora log_arq resumo_arq
+    local b="$1" sem_homes="$2" mesmo_assim="$3" commit_alvo ramo_novo segue extras="" backup_agora log_arq resumo_arq
     # A volta devolve o commit e o estado de assinatura que estao no backup: nao se aplica a conferencia da atualizacao.
     ATU_ASSINATURA=""; ASS_DESTINO=""
     ATU_ETAPA="conferindo o backup a restaurar"
@@ -886,9 +966,13 @@ atualizar_voltar() {
         ATU_ETAPA="voltando o clone ao commit do backup"
         passo "Voltando o clone para o commit ${commit_alvo:0:10}"
         ramo_novo="dgclaw-volta-$(date +%Y%m%d-%H%M%S)"
+        # A branch da volta acompanha a mesma de antes: sem isso, a proxima atualizacao nao teria de onde baixar.
+        segue="$(_git rev-parse --abbrev-ref '@{u}' 2>/dev/null)" || segue=origin/main
         _git checkout -b "$ramo_novo" "$commit_alvo" >/dev/null 2>&1 \
             || falha "o 'git checkout -b $ramo_novo $commit_alvo' falhou em $ATU_REPO." \
                      "veja a mensagem do git: cd $ATU_REPO && git checkout -b $ramo_novo $commit_alvo. Nada foi restaurado ainda; o backup de agora esta em $backup_agora."
+        _git branch --set-upstream-to="$segue" "$ramo_novo" >/dev/null 2>&1 \
+            || aviso "nao consegui ligar a branch $ramo_novo a $segue. Antes da proxima atualizacao, rode: cd $ATU_REPO && git switch main"
         ok "clone na branch $ramo_novo (a branch de antes continua la; para voltar a ela: git switch <nome>)"
 
         ATU_ETAPA="restaurando a configuracao e o Admin"

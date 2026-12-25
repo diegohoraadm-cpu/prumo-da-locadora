@@ -507,7 +507,7 @@
   /* O comando do pedido e, enquanto houver texto abaixo da parte visível, um aviso de que ele continua. */
   function comandoDoPedido(texto) {
     const caixa = el('pre', { class: 'sx-ped-cmd' }, texto);
-    const mais = el('p', { class: 'sx-ped-mais' }, '↓ O pedido continua abaixo. Role a caixa até o fim antes de decidir.');
+    const mais = el('p', { class: 'sx-ped-mais' }, 'O pedido continua abaixo. Role a caixa até o fim antes de decidir.');
     const confere = () => { mais.hidden = !(caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight > 4); };
     confere();
     caixa.addEventListener('scroll', confere, { passive: true });

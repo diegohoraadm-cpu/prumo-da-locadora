@@ -1015,7 +1015,7 @@ function pcDesenha(pedido, abrindo, semPedido) {
   } else {
     pcEl.appendChild(filho('p', 'pc-texto', AGENTE.nome + ' quer fazer isto e parou até você decidir:'));
     const cmd = filho('pre', 'pc-pedido', TR.descricaoPedido(pedido));
-    const mais = filho('p', 'pc-mais', '↓ O pedido continua abaixo. Role a caixa até o fim antes de decidir.');
+    const mais = filho('p', 'pc-mais', 'O pedido continua abaixo. Role a caixa até o fim antes de decidir.');
     pcEl.appendChild(cmd);
     pcEl.appendChild(mais);
     TR.avisaResto(cmd, mais);

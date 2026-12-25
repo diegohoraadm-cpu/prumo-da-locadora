@@ -40,14 +40,15 @@ const PADROES_DADOS = [
 
 // NOME=valor, "nome": "valor", nome: valor, quando o nome sugere segredo. Mantém o nome, esconde o valor.
 // Começa na palavra-chave (sem \w* antes dela): o prefixo do nome continua no texto e o custo deixa de crescer com o tamanho da linha.
+// Aspas com barra na frente são JSON dentro de JSON: o valor vai até a aspa com o mesmo número de barras ou, sem ela, até o fim da linha.
 // Cabeçalho Cookie/Set-Cookie, também como chave de JSON (`"Cookie": "..."`): o nome fica, o valor inteiro (vários pares separados por ';') sai escondido.
 const COOKIE = /((?:Set-)?Cookie\\{0,8}["']?[ \t]{0,20}:[ \t]{0,20})[^\r\n]+/gi;
 
 // Authorization e Proxy-Authorization: o esquema e a credencial saem juntos. Esquema desconhecido ou valor em várias
 // partes (Digest, por exemplo) esconde o resto da linha.
-const AUTORIZACAO = /((?:Proxy-)?Authorization\\?["']?[ \t]{0,20}[:=][ \t]{0,20}\\?["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\?["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
+const AUTORIZACAO = /((?:Proxy-)?Authorization\\{0,8}["']?[ \t]{0,20}[:=][ \t]{0,20}\\{0,8}["']?)(?:\[segredo oculto\]|(?:Basic|Bearer|Token|Negotiate|NTLM|ApiKey|Bot)[ \t]{1,20}[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\s&;|]|$)|[A-Za-z0-9._~+\/=:$%{}-]+(?=\\{0,8}["'](?:[\s,;)\]}]|$)|[\r\n]|$)|[^\r\n]+)/gi;
 
-const ATRIBUICAO = /((?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]*["']?\s*[=:]\s*)(\[segredo oculto\]|"[^"\n]*"|'[^'\n]*'|[^\s"'&;|]+)/gi;
+const ATRIBUICAO = /((?:api[_-]?key|secret|token|passw(?:or)?d|senha|credential|auth)[A-Za-z0-9_.-]*\\{0,8}["']?\s*[=:]\s*)(\[segredo oculto\]|(?<barras>\\{1,8})(?<aspa>["'])(?:[^\n]*?(?<!\\)\k<barras>\k<aspa>|[^\n]*)|"(?:\\.|[^"\\\n])*(?:"|$|(?=\n))|'(?:\\.|[^'\\\n])*(?:'|$|(?=\n))|[^\s"'&;|]+)/gi;
 
 const COM_NOME = new Set([COOKIE, AUTORIZACAO, ATRIBUICAO]); // o nome fica no grupo 1, à vista
 

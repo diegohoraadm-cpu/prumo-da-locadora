@@ -257,6 +257,32 @@ caso_dono_app_copia_que_falha_mantem_a_instalada() {
     afirma "sem pasta de trabalho sobrando" igual "$(find "$RAIZ/opt/dgclaw" -name '.dgclaw-troca-*')" ""
 }
 
+caso_dono_app_npm_que_falha_mantem_a_instalada() {
+    _sem_root && return 0
+    novo_cenario
+    local app="$RAIZ/opt/dgclaw/app" quando
+    afirma "a primeira instalacao termina com sucesso" instalacao_basica
+    mkdir -p "$app/web/node_modules/dep"; echo antes >"$app/web/node_modules/dep/i.js"; echo antes >"$app/marca"
+    mkdir "$TMP/ruim"
+    for quando in 'ci --omit=dev' 'ci' 'run build'; do
+        printf '#!/bin/sh\nif [ "$*" = "%s" ]; then echo sem rede; exit 1; fi\nmkdir -p node_modules\n' "$quando" >"$TMP/ruim/npm"; chmod +x "$TMP/ruim/npm"
+        # shellcheck disable=SC2034 # usada por instalar(), em ajuda.sh
+        EXTRA_ENV=("PATH=$TMP/ruim:$AQUI/stubs:/usr/bin:/bin")
+        nega "npm $quando que falha para a instalacao" instalacao_basica
+        afirma "diz que nada foi trocado" tem "$SAIDA" "O que estava instalado nao foi trocado"
+        afirma "o programa anterior continua, com as dependencias" igual "$(cat "$app/marca" "$app/web/node_modules/dep/i.js" | tr '\n' ' ')" "antes antes "
+        afirma "sem pasta de trabalho sobrando" igual "$(find "$RAIZ/opt/dgclaw" -name '.dgclaw-troca-*')" ""
+    done
+    # Com o npm bom, a nova entra ja com o que ele instalou, tudo do root.
+    printf '#!/bin/sh\nmkdir -p node_modules/nova && echo x >node_modules/nova/i.js && chown -R 12345 node_modules && chmod -R g+w node_modules\n' >"$TMP/ruim/npm"
+    afirma "depois instala" instalacao_basica
+    afirma "com as dependencias novas" test -f "$app/web/node_modules/nova/i.js"
+    nega "e sem as antigas" test -e "$app/web/node_modules/dep"
+    afirma "tudo do root" _so_root "$app"
+    # shellcheck disable=SC2034 # idem
+    EXTRA_ENV=()
+}
+
 caso_dono_app_troca_nao_apaga_o_que_e_da_pessoa() {
     _sem_root && return 0
     novo_cenario

@@ -38,7 +38,7 @@ fica esperando a decisão. A atividade traz `alerta: "permissao"`, `acao: "esper
 runner; o Web passa a máscara de novo. Um `Bash` pedido fora do sandbox
 começa com a linha `(executar fora do sandbox)`. Só `Bash` e as edições de arquivo mostram o
 conteúdo do pedido: na edição, o texto que sai e o que entra, com a mesma máscara e o mesmo corte. Das outras ferramentas (MCP, por exemplo) vão os nomes dos campos, sem os valores, e `id` vem
-`null`: só o dono decide. Vale o mesmo para um pedido cortado ou sem o campo que diz o que muda e para aquele em que a máscara escondeu algum trecho (o cartão avisa na primeira linha). O cartão mostra o comando e, embaixo, a pasta. Vale igual para a conversa
+`null`: só o dono decide. Vale o mesmo para um pedido cortado ou sem o campo que diz o que muda, para o que depende de uma pasta de trabalho que não foi informada e para aquele em que a máscara escondeu algum trecho (o cartão avisa na primeira linha). O cartão mostra o comando e, embaixo, a pasta. Vale igual para a conversa
 principal e para um subagente.
 
 A conversa mostra o cartão "O agente está esperando a sua permissão" com os botões Aprovar e Negar. Com vários

@@ -368,6 +368,8 @@ if libc.renameat2(-100, os.fsencode(sys.argv[1]), -100, os.fsencode(sys.argv[2])
 # nova e vazia do root, root:root, sem escrita para grupo e outros e sem setuid/setgid, e so depois troca
 # de lugar com a antiga, que e apagada inteira. Se o destino for um link, sai o link, e o alvo fica como esta. Link que aponta para fora da origem fica
 # de fora (--safe-links).
+# PUBLICAR_PREPARAR=<funcao>: roda com a pasta nova antes da troca (dependencias e compilacao). Se ela falha, o que estava
+# instalado fica como esta.
 publicar_codigo() {
     local origem="$1" destino="$2" nova; shift 2
     local args=(-a '--chmod=go-w,ug-s' --chown=root:root --safe-links)
@@ -375,6 +377,7 @@ publicar_codigo() {
     if [ -n "$R" ] && [ "$(id -u)" -ne 0 ]; then args=(-a '--chmod=go-w,ug-s' --safe-links); fi
     if [ "$ENSAIO" = 1 ]; then
         printf '   [ensaio] montaria %s de novo a partir de %s (rsync %s)\n' "$destino" "$origem" "${args[*]} $*"
+        if [ -n "${PUBLICAR_PREPARAR:-}" ]; then "$PUBLICAR_PREPARAR" "$destino"; fi
         return 0
     fi
     local troca_dir
@@ -398,6 +401,11 @@ publicar_codigo() {
         printf '%s\n' "$saida" >&2
         rm -rf "$troca_dir"
         falha "a copia de $origem para $destino (rsync) terminou com codigo $rc. O que estava instalado nao foi trocado." "leia as linhas acima, que mostram a causa; depois rode de novo (rodar de novo e seguro)."
+    fi
+    if [ -n "${PUBLICAR_PREPARAR:-}" ]; then
+        # No subshell o `falha` de dentro so encerra o subshell; a causa ja saiu na tela.
+        ( "$PUBLICAR_PREPARAR" "$nova" ) || { rm -rf "$troca_dir"; falha "nao consegui preparar a copia nova de $destino. O que estava instalado nao foi trocado." "leia as linhas acima, que mostram a causa (sem internet ou disco cheio, por exemplo); depois rode de novo (rodar de novo e seguro)."; }
+        proteger_codigo "$nova" # o npm grava ali
     fi
     if [ -e "$destino" ] || [ -L "$destino" ]; then
         _trocar_pastas "$nova" "$destino" || falha "nao consegui por a copia nova em $destino; o que estava instalado continua la." "leia a linha acima, que mostra a causa; depois rode de novo."

@@ -266,6 +266,15 @@ npm_em() {
     executar_log bash -c 'cd "$1" && shift && exec npm "$@"' _ "$dir" "$@"
 }
 
+# preparar_dependencias <pasta do programa>: o que o npm instala e compila, ainda na copia nova (publicar_codigo).
+preparar_dependencias() {
+    if fonte_tem web/package.json; then npm_em "$1/web" ci --omit=dev || return 1; fi
+    if fonte_tem runner/package.json; then
+        npm_em "$1/runner" ci || return 1
+        npm_em "$1/runner" run build || return 1
+    fi
+}
+
 criar_pasta() { executar install -d -m "$1" "$2"; }
 
 # ligar_unidade <unidade>: recarrega o systemd e liga a unidade ao boot.
@@ -1348,9 +1357,9 @@ instalar_codigo() {
     # So a pasta, sem recursao: ha outras coisas dentro dela. O "/." alcanca o destino se ela for um link.
     dono root:root "$DG_OPT/."
     guardar_app_alterado
-    # A pasta do programa e trocada inteira: nada da instalacao anterior sobra (node_modules, dist, tests), e o
-    # npm instala as dependencias de novo mais abaixo.
-    publicar_codigo "$SCRIPT_DIR" "$DG_APP" --exclude=.git --exclude=node_modules --exclude=tests --exclude=qa
+    # A pasta do programa e trocada inteira: nada da instalacao anterior sobra (node_modules, dist, tests). A nova so entra
+    # com as dependencias instaladas e o runner compilado: sem internet ou sem disco, a anterior continua servindo.
+    PUBLICAR_PREPARAR=preparar_dependencias publicar_codigo "$SCRIPT_DIR" "$DG_APP" --exclude=.git --exclude=node_modules --exclude=tests --exclude=qa
 
     # A troca acima leva embora qualquer VERSAO velha, entao ela e gravada depois. A imagem dos agentes
     # copia o app inteiro, entao cada container le a versao da imagem em que esta: o aviso de novidades
@@ -1812,10 +1821,6 @@ configurar_web() {
             aviso "nao consegui preparar as chaves dos avisos no aparelho (veja ${LOG_INSTALAR#"$R"}). O Web tenta de novo na primeira partida; se os avisos nao funcionarem, rode: node ${DG_APP#"$R"}/web/bin/push-chaves.js ${DG_LIB#"$R"}/web"
         fi
     fi
-    if fonte_tem web/package.json; then
-        npm_em "$DG_APP/web" ci --omit=dev
-        proteger_codigo "$DG_APP" # o npm grava ali
-    fi
     # Heredoc SEM aspas so para a porta entrar; o resto do texto nao tem nenhum $.
     cat <<FIM | escrever_arquivo "$DG_UNITS/dgclaw-web.service" 644
 [Unit]
@@ -1920,9 +1925,6 @@ configurar_admin() {
         falha "a pasta runner/ (o programa que roda cada agente) nao esta neste repositorio." \
             "atualize o repositorio (git pull, branch v1/integracao) e rode ./install.sh de novo."
     fi
-    npm_em "$DG_APP/runner" ci
-    npm_em "$DG_APP/runner" run build
-    proteger_codigo "$DG_APP" # o npm grava ali
 
     criar_pasta 700 "$DG_ADMIN"
     criar_pasta 700 "$DG_ADMIN/.plataforma"

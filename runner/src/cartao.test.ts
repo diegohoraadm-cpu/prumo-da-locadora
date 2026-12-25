@@ -47,6 +47,16 @@ test("caminho ou pasta com trecho escondido: só o dono decide", () => {
   assert.ok(celula(longa).comando.includes(longa));
 });
 
+test("sem a pasta de trabalho, o que depende dela só o dono decide", () => {
+  for (const cwd of [undefined, "", null, "relativa"]) {
+    const c = textoDoCartao("Bash", { command: "rm -rf *" }, cwd, []);
+    assert.equal(c.completo, false);
+    assert.match(c.comando, /^\(a pasta de trabalho não foi informada/);
+    assert.equal(textoDoCartao("Write", { file_path: "a.txt", content: "x" }, cwd, []).completo, false);
+    assert.equal(textoDoCartao("Write", { file_path: "/srv/a.txt", content: "x" }, cwd, []).completo, true);
+  }
+});
+
 test("edição de arquivo mostra o que muda; sem isso, só o dono decide", () => {
   const c = (f: string, i: Record<string, unknown>, segredos: string[] = []) => textoDoCartao(f, i, "/srv", segredos);
   const a = { file_path: "/srv/a" };

@@ -84,7 +84,8 @@ async function nova() {
     let saida = "";
     p.stdout!.on("data", (d) => (saida += d));
     const fim = new Promise<{ codigo: number | null; saida: string }>((ok) => p.on("close", (codigo) => ok({ codigo, saida })));
-    p.stdin!.end(JSON.stringify(entrada));
+    // O Claude Code sempre manda a pasta de trabalho.
+    p.stdin!.end(JSON.stringify({ cwd: "/srv", ...entrada }));
     return { p, fim };
   };
 
@@ -133,7 +134,7 @@ for (const [quem, sub] of [["principal", null], ["subagente", "agente-e"]] as co
       hook("UserPromptSubmit");
       const p = await pedir(sub, "toolu_1");
       esperando(s, "toolu_1", sub);
-      assert.deepEqual(s.estado.pendentePermissao, { pedido: p.pedido, toolUseId: "toolu_1", subagentId: sub, ferramenta: "Bash", titulo: "rm -rf *", comando: "rm -rf *", pasta: "" });
+      assert.deepEqual(s.estado.pendentePermissao, { pedido: p.pedido, toolUseId: "toolu_1", subagentId: sub, ferramenta: "Bash", titulo: "rm -rf *", comando: "rm -rf *", pasta: "/srv" });
       assert.deepEqual(s.responderPermissao(decisao, { toolUseId: "toolu_1", pedido: p.pedido }), { ok: true });
       const r = await p.fim;
       assert.equal(r.codigo, 0);

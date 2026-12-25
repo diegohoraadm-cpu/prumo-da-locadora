@@ -31,6 +31,24 @@ for (const [nome, texto] of EXEMPLOS) {
   });
 }
 
+test("senha em JSON dentro de JSON some, em qualquer nível, e o campo seguinte também", () => {
+  let texto = JSON.stringify({ password: F, user: "ana", token: `x"${F}`, authorization: `Basic ${F}`, senha: `a,"b":"${F}"` });
+  for (let nivel = 0; nivel < 4; nivel++) {
+    const r = mascararTexto(texto, []);
+    assert.equal(r.includes("Ficticio0"), false, `nível ${nivel}: ${r}`);
+    assert.equal(web.mascarar(texto), r);
+    assert.equal(web.mascarar(r).includes("Ficticio0"), false);
+    texto = JSON.stringify({ corpo: texto });
+  }
+  assert.equal(mascararTexto(`{"password":"abc\\"${F}"}`, []).includes("Ficticio0"), false);
+  assert.equal(mascararTexto(`{\\"password\\":\\"${F}`, []).includes("Ficticio0"), false, "sem a aspa que fecha");
+  assert.ok(mascararTexto(`{\\"token\\":\\"${F}\\",\\"nome\\":\\"ana\\"}`, []).endsWith(`,\\"nome\\":\\"ana\\"}`));
+  const hostil = 'token=\\\\"'.repeat(50_000);
+  const t0 = Date.now();
+  mascararTexto(hostil, []);
+  assert.ok(Date.now() - t0 < 2_000, "o custo não pode explodir com o tamanho");
+});
+
 test("cookie com aspas escapadas ou coladas não expõe o que vem depois", () => {
   for (const texto of [
     `curl -H "Cookie: a=\\"b\\"; sid=${F}" https://example.com`,

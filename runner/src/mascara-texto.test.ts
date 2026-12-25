@@ -53,6 +53,13 @@ test("nome dentro do valor do anterior e cabeçalho com o valor na linha de baix
   }
 });
 
+test("jwt com cabeçalho longo (certificado dentro) some", () => {
+  const parte = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const jwt = `${parte({ alg: "RS256", x5c: ["A".repeat(9_000)] })}.${parte({ sub: "teste" })}.Ficticio0`;
+  assert.equal(mascararTexto(`programa --assertion ${jwt}`, []), `programa --assertion ${OCULTO}`);
+  assert.equal(web.mascarar(`programa --assertion ${jwt}`), `programa --assertion ${OCULTO}`);
+});
+
 test("texto grande e repetitivo não prende o runner", () => {
   for (const pedaco of ["token", "token=", 'token=\\\\"', "eyJ", "token ", "Cookie:", "Authorization", "senha='", "a://"]) {
     const texto = pedaco.repeat(Math.ceil(200_000 / pedaco.length));

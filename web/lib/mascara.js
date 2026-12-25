@@ -23,7 +23,7 @@ const PADROES = [
   /\b\d{8,10}:[A-Za-z0-9_-]{35}\b/g,
   /\b[a-z][a-z0-9+.\-]{0,20}:\/\/[^\s:/?#@'"<>]+:[^\s@/?#'"<>]+@[^\s'"<>]+/gi,
   /dgc_[A-Za-z0-9_-]{16,}/g,                                                 // chave de API do Prumo da Locadora
-  /eyJ[A-Za-z0-9_-]{6,1000}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g,                    // JWT
+  /(?<![A-Za-z0-9_-])(?:(?!eyJ)[A-Za-z0-9_-])*eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g,                    // JWT
 ];
 
 // Dados de pessoas e identificadores longos. Ficam fora de PADROES porque a trilha mostra comandos e

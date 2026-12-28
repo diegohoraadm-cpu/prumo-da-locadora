@@ -12,6 +12,8 @@ on:
   pull_request:
   schedule:
     - cron: "17 5 * * 1"
+  # Rodada manual: como a agendada, varre o histórico inteiro (push e PR varrem só os commits novos).
+  workflow_dispatch:
 
 permissions:
   contents: read

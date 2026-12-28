@@ -44,3 +44,17 @@ d77a8df15f06c6d71dee458209830979fb998f9f:scripts/_lib/test_watchdog_erro_sistema
 # Tela do agente (PR #216): nonce de exemplo do handshake WebSocket no teste do proxy, base64 de "testedeteste1234".
 a0287eb9ff7b6a2213c1c5295f56b68c4b372a09:web/test/proxy.test.js:generic-api-key:487
 55c86f49a2306a40a79c864c80c673935c900db1:web/test/proxy.test.js:generic-api-key:817
+# Mesmos valores sintéticos de cima (diagnóstico, cadeado, tela Logs), em commits que vieram do original pelas junções.
+05b4fb1f26c2c60b70fdd2b0b30c4ae4df9a6e6e:web/test/diagnostico.test.js:generic-api-key:232
+75a37338b1bfd220d87f7db0e0cf54fd8fb177ee:web/test/cadeado.test.js:generic-api-key:239
+75a37338b1bfd220d87f7db0e0cf54fd8fb177ee:web/test/cadeado.test.js:generic-api-key:732
+75a37338b1bfd220d87f7db0e0cf54fd8fb177ee:web/test/cadeado.test.js:generic-api-key:1571
+9a8d0c031b5a21267ea3dce1cc0c7f50a7a6a258:web/test/logs-comando-oculto.test.js:curl-auth-user:17
+9a8d0c031b5a21267ea3dce1cc0c7f50a7a6a258:web/test/logs-ambiguidade.test.js:curl-auth-user:36
+# Fixtures de mentira do primeiro commit do histórico: token de Telegram repetido, chaves inventadas e nonce do proxy.
+# scripts/report.py não é só teste (a amostra fica no selftest da máscara), por isso não entra por caminho no .gitleaks.toml.
+3fd79228f310a5bc21792372c3be445216f57d87:bin/test/dgclaw-agente.test.sh:telegram-bot-api-token:131
+3fd79228f310a5bc21792372c3be445216f57d87:scripts/report.py:generic-api-key:337
+3fd79228f310a5bc21792372c3be445216f57d87:scripts/test-cofre-nomes.sh:generic-api-key:9
+3fd79228f310a5bc21792372c3be445216f57d87:web/test/proxy.test.js:generic-api-key:173
+3fd79228f310a5bc21792372c3be445216f57d87:web/test/trilha.test.js:generic-api-key:47
